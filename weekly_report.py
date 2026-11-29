@@ -371,7 +371,7 @@ def team_stats(day, teams):
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
         return dict(ex.map(one,sorted(teams)))
 
-def build_report(pool,day):
+def build_report(pool,day,format_test=False):
     first,last,future=windows(day)
     if pool["end"]<str(last): raise ValueError("Stale checkpoint")
     roster=[p for c in pool["contestants"] for p in c["players"]]
@@ -426,9 +426,9 @@ def build_report(pool,day):
                 team=info.get("team") if pool["end"]==str(last) else None
                 team=team or (max(old,key=lambda g:g["gameDate"]).get("teamAbbrev") if old else None) or draft[str(ident)][2]
                 if team in teams_by_day[d]: eligible.append(info)
-            counts.append((len(eligible),sum(bool(p.get("injury")) for p in eligible) if pool["end"]==str(last) else 0))
+            counts.append((len(eligible),sum(bool(p.get("injury")) for p in eligible) if format_test or pool["end"]==str(last) else 0))
         rows.append([c["name"],*counts,(sum(x[0] for x in counts),sum(x[1] for x in counts))])
-    out+=subheading("Scheduled Player Games")+scheduled_games_table(["Contestant",*[d.strftime("%a") for d in upcoming],"Total"],rows)+para("Each * indicates one scheduled player currently listed as injured. Scheduled appearances are not guaranteed participation." if pool["end"]==str(last) else "Historical replay: injury indicators may not reflect the original report date. Scheduled appearances are not guaranteed participation.")
+    out+=subheading("Scheduled Player Games")+scheduled_games_table(["Contestant",*[d.strftime("%a") for d in upcoming],"Total"],rows)+para("Each * indicates one scheduled player currently listed as injured. Scheduled appearances are not guaranteed participation." if format_test or pool["end"]==str(last) else "Historical replay: injury indicators may not reflect the original report date. Scheduled appearances are not guaranteed participation.")
     clubs=set().union(*teams_by_day.values())
     stats=team_stats(last,clubs) if clubs else {}
     out+=subheading("Upcoming NHL Games")+para("Pts = season standings points; Rank = NHL league position (1–32); Last 5 = wins–losses–overtime losses.")
@@ -454,39 +454,41 @@ def main():
     parser.add_argument("--report-date",type=dt.date.fromisoformat)
     parser.add_argument("--send",action="store_true")
     parser.add_argument("--test",action="store_true")
+    parser.add_argument("--format-test",action="store_true",help="Render production formatting with available injury data; send only to the sender.")
     parser.add_argument("--preview",type=Path)
     args=parser.parse_args()
     now=dt.datetime.now(TZ)
     pool=json.loads(args.checkpoint.read_text())
     day=args.report_date or now.date()
-    if args.test and not args.report_date:
+    if (args.test or args.format_test) and not args.report_date:
         day=dt.date.fromisoformat(pool["end"])+DAY
         while day.weekday() not in SUBJECTS: day-=DAY
     pool=relabel(pool,live_names(pool))
-    subject,body=build_report(pool,day)
-    if args.test: subject="[TEST] "+subject
+    subject,body=build_report(pool,day,format_test=args.format_test)
+    if args.test and not args.format_test: subject="[TEST] "+subject
     if args.preview: args.preview.write_text(body,encoding="utf-8")
     if not args.send: return
-    if len(RECIPIENTS)!=2 or len(set(RECIPIENTS))!=2 or SENDER not in RECIPIENTS: raise ValueError("Invalid recipient configuration")
+    recipients=(SENDER,) if args.format_test else RECIPIENTS
+    if not args.format_test and (len(RECIPIENTS)!=2 or len(set(RECIPIENTS))!=2 or SENDER not in RECIPIENTS): raise ValueError("Invalid recipient configuration")
     password=os.environ["GMAIL_APP_PASSWORD"]
-    if not args.test and not args.report_date and not (10 <= dt.datetime.now(TZ).hour < 11): raise ValueError("Outside 10–11 a.m. Toronto delivery window")
-    mid=f"<batspool-{day}{'-test' if args.test else ''}@gmail.com>"
+    if not args.test and not args.format_test and not args.report_date and not (10 <= dt.datetime.now(TZ).hour < 11): raise ValueError("Outside 10–11 a.m. Toronto delivery window")
+    mid=f"<batspool-{day}{'-format-test' if args.format_test else '-test' if args.test else ''}@gmail.com>"
     with imaplib.IMAP4_SSL("imap.gmail.com",timeout=30) as imap:
         imap.login(SENDER,password)
         status,_=imap.select('"[Gmail]/Sent Mail"',readonly=True)
         if status!="OK": raise RuntimeError("Cannot verify prior delivery")
         status,data=imap.search(None,"HEADER","Message-ID",mid)
         if status!="OK": raise RuntimeError("Cannot verify prior delivery")
-        if data[0] and not args.test:
+        if data[0] and not args.test and not args.format_test:
             print("Report already sent; skipping")
             return
     msg=EmailMessage()
-    msg["From"]=SENDER; msg["To"]=", ".join(RECIPIENTS); msg["Subject"]=subject; msg["Message-ID"]=mid
+    msg["From"]=SENDER; msg["To"]=", ".join(recipients); msg["Subject"]=subject; msg["Message-ID"]=mid
     msg.set_content("View the HTML report in your email client: "+DASHBOARD)
     msg.add_alternative(body,subtype="html")
     with smtplib.SMTP_SSL("smtp.gmail.com",465,context=ssl.create_default_context(),timeout=30) as smtp:
         smtp.login(SENDER,password)
-        refused=smtp.send_message(msg,to_addrs=RECIPIENTS)
+        refused=smtp.send_message(msg,to_addrs=recipients)
         if refused: raise RuntimeError("One or more recipients rejected")
     print("Email accepted by Gmail SMTP")
 
