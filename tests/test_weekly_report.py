@@ -157,6 +157,12 @@ class DisplayRules(unittest.TestCase):
         self.assertNotIn("<strong>0</strong>",output)
         self.assertIn(">SO</span>",output)
 
+    def test_upcoming_season_player_totals(self):
+        games=[{"gameDate":"2026-11-25","goals":2,"assists":3},{"gameDate":"2026-11-26","goals":0,"assists":1},{"gameDate":"2026-11-27","goals":4,"assists":2}]
+        self.assertEqual(wr.season_player_label("Example",games,"2026-11-26"),"Example (2-4)")
+        self.assertEqual(wr.season_player_label("Example",games,"2026-11-26",True),"Example (2-4)*")
+        self.assertEqual(wr.season_player_label("Example",[],"2026-11-26"),"Example (0-0)")
+
     def test_personalized_completed_games(self):
         players=[{"playerId":1,"name":"Example One"},{"playerId":2,"name":"Example Two"},{"playerId":3,"name":"Absent"}]
         logs={1:[{"gameId":101,"teamAbbrev":"MTL","goals":0,"assists":0}],2:[{"gameId":101,"teamAbbrev":"TOR","goals":1,"assists":2},{"gameId":102,"teamAbbrev":"TOR","goals":0,"assists":1}],3:[]}
