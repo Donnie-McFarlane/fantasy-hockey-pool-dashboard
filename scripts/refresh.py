@@ -8,6 +8,9 @@ import sys
 import tempfile
 
 from player_board import build
+import datetime as dt
+import statistics
+from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -20,7 +23,7 @@ def main(checkpoint):
         subprocess.run([sys.executable, folder / "update_pool_day.py"], check=True, timeout=1000)
         updated = json.loads((folder / "pool_data.json").read_text(encoding="utf-8"))
         updated["pool"] = "DonniesPool2027"
-        updated["playerBoard"] = build(updated, folder)
+        updated["playerBoard"] = build(updated, folder, reconcile=True)
         staging = checkpoint.with_suffix(".next")
         staging.write_text(json.dumps(updated, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
         staging.replace(checkpoint)
