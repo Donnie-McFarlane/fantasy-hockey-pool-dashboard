@@ -452,7 +452,7 @@ def build_report(pool,day,format_test=False,personalize=None):
         personal_players=matches[0]["players"]
     labels=completed_player_labels(personal_players,logs)
     out+=section("Around the NHL")
-    if personalize: out+=para("Your players’ game statistics are shown as goals–assists. Only players who appeared are listed.")
+    if personalize: out+=para("Game stats: (G-A)")
     for d in dates(first,last):
         out+=subheading(f"{d:%A}")
         out+=render_results(slate[d],labels)
@@ -473,10 +473,10 @@ def build_report(pool,day,format_test=False,personalize=None):
                 if team in teams_by_day[d]: eligible.append(info)
             counts.append((len(eligible),sum(bool(p.get("injury")) for p in eligible) if format_test or pool["end"]==str(last) else 0))
         rows.append([c["name"],*counts,(sum(x[0] for x in counts),sum(x[1] for x in counts))])
-    out+=subheading("Scheduled Player Games")+scheduled_games_table(["Contestant",*[d.strftime("%a") for d in upcoming],"Total"],rows)+para("Each * indicates one scheduled player currently listed as injured. Scheduled appearances are not guaranteed participation." if format_test or pool["end"]==str(last) else "Historical replay: injury indicators may not reflect the original report date. Scheduled appearances are not guaranteed participation.")
+    out+=subheading("Scheduled Player Games")+scheduled_games_table(["Contestant",*[d.strftime("%a") for d in upcoming],"Total"],rows)+para("* indicates an injured player." if format_test or pool["end"]==str(last) else "Historical replay: injury indicators may not reflect the original report date. Scheduled appearances are not guaranteed participation.")
     clubs=set().union(*teams_by_day.values())
     stats=team_stats(last,clubs) if clubs else {}
-    out+=subheading("Upcoming NHL Games")+para("Pts = season standings points; Rank = NHL league position (1–32); Last 5 = wins–losses–overtime losses.")
+    out+=subheading("Upcoming NHL Games")+para("Last 5: W-L-OTL")
     personal_teams=defaultdict(list)
     if personalize:
         for p in personal_players:
@@ -484,7 +484,7 @@ def build_report(pool,day,format_test=False,personalize=None):
             old=[g for g in logs[ident] if g["gameDate"]<=str(last)]
             team=(info.get("team") if pool["end"]==str(last) else None) or (max(old,key=lambda g:g["gameDate"]).get("teamAbbrev") if old else None) or draft[str(ident)][2]
             personal_teams[team].append(season_player_label(p["name"],logs[ident],last,bool(info.get("injury")) and (format_test or pool["end"]==str(last))))
-        out+=para("Your players’ season totals are shown as goals–assists; * indicates a listed injury.")
+        out+=para("Season stats: (G-A)")
     first_matchup=True
     for d in upcoming:
         out+=f'<h4 style="font-size:13px;text-align:center;color:#35586f;margin:14px 0 5px">{d:%A}</h4>'
@@ -522,7 +522,7 @@ def main():
         while day.weekday() not in SUBJECTS: day-=DAY
     pool=relabel(pool,live_names(pool))
     subject,body=build_report(pool,day,format_test=args.format_test,personalize=args.personalize)
-    if args.personalize: subject+=" — No-Split Statistics Preview"
+    if args.personalize: subject+=" — Concise Legends Preview"
     if args.test and not args.format_test: subject="[TEST] "+subject
     if args.preview: args.preview.write_text(body,encoding="utf-8")
     if not args.send: return
