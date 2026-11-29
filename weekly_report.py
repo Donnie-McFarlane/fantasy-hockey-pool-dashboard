@@ -467,7 +467,7 @@ def team_highlights(past):
         if wp is not None and lp is not None and lp>0 and 10*wp<7*lp: flags.append("upset")
         if ws is not None and ws<=-5: flags.append("losing")
         if ls is not None and ls>=5: flags.append("winning")
-        if flags: events[d].append((wt,lt,w["score"],l["score"],wp,lp,ws,ls,tuple(flags),g["id"]))
+        if flags: events[d].append((wt,lt,w["score"],l["score"],wp,lp,ws,ls,tuple(flags),g["id"],g.get("gameOutcome",{}).get("lastPeriodType","REG")))
     return events
 
 def render_team_highlights(events):
@@ -476,28 +476,37 @@ def render_team_highlights(events):
     sentences=[]
     def join(items):
         return items[0] if len(items)==1 else ", ".join(items[:-1])+" and "+items[-1]
+    def score(row):
+        return f"{row[2]}–{row[3]}"+(f" ({row[10]})" if row[10] in ("OT","SO") else "")
     for flags,rows in groups.items():
         if flags==("blowout",):
             if len(rows)>1:
                 sentences.append("Lopsided victories included "+join([f"{w} over {l} ({a}–{b})" for w,l,a,b,*_ in rows])+".")
             else:
                 w,l,a,b,*_=rows[0]
-                verb=("routed","overwhelmed","cruised past","defeated")[rows[0][-1]%4]
+                verb=("routed","overwhelmed","cruised past","defeated")[rows[0][9]%4]
                 sentences.append(f"{w} {verb} {l} {a}–{b}.")
         elif flags==("upset",):
-            sentences.append(("Upset wins included " if len(rows)>1 else "An upset: ")+join([f"{w} ({wp} pts) over {l} ({lp} pts), {a}–{b}" for w,l,a,b,wp,lp,*_ in rows])+".")
+            if len(rows)>1:
+                sentences.append("Upset wins included "+join([f"{r[0]} over {r[1]} ({score(r)})" if r[10]=="REG" else f"{r[0]} over {r[1]}, {score(r)}" for r in rows])+".")
+            else:
+                r=rows[0]
+                w,l=r[:2]
+                patterns=(f"{w} upset {l} by a score of {score(r)}.",f"{l} suffered an upset {score(r)} loss to {w}.",f"{w} pulled off a {score(r)} upset against {l}.")
+                sentences.append(patterns[r[9]%len(patterns)])
         elif flags==("losing",):
             sentences.append(join([f"{w} ended a {abs(ws)}-game losing streak against {l} ({a}–{b})" for w,l,a,b,wp,lp,ws,*_ in rows])+".")
         elif flags==("winning",):
             sentences.append(join([f"{w} ended {l}'s {ls}-game winning streak ({a}–{b})" for w,l,a,b,wp,lp,ws,ls,*_ in rows])+".")
         else:
-            for w,l,a,b,wp,lp,ws,ls,flags,_ in rows:
+            for w,l,a,b,wp,lp,ws,ls,flags,ident,period in rows:
                 details=[]
                 if "blowout" in flags: details.append("a lopsided win")
-                if "upset" in flags: details.append(f"an upset ({wp} vs. {lp} pregame points)")
+                if "upset" in flags: details.append("an upset")
                 if "losing" in flags: details.append(f"ending its {abs(ws)}-game losing streak")
                 if "winning" in flags: details.append(f"ending {l}'s {ls}-game winning streak")
-                sentences.append(f"{w} defeated {l} {a}–{b}: "+join(details)+".")
+                suffix=f" ({period})" if period in ("OT","SO") else ""
+                sentences.append(f"{w} defeated {l} {a}–{b}{suffix}: "+join(details)+".")
     return " ".join(sentences)
 
 def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
