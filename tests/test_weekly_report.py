@@ -157,6 +157,20 @@ class DisplayRules(unittest.TestCase):
         self.assertNotIn("<strong>0</strong>",output)
         self.assertIn(">SO</span>",output)
 
+    def test_personalized_completed_games(self):
+        players=[{"playerId":1,"name":"Example One"},{"playerId":2,"name":"Example Two"},{"playerId":3,"name":"Absent"}]
+        logs={1:[{"gameId":101,"teamAbbrev":"MTL","goals":0,"assists":0}],2:[{"gameId":101,"teamAbbrev":"TOR","goals":1,"assists":2},{"gameId":102,"teamAbbrev":"TOR","goals":0,"assists":1}],3:[]}
+        labels=wr.completed_player_labels(players,logs)
+        game={"id":101,"homeTeam":{"abbrev":"MTL","score":4},"awayTeam":{"abbrev":"TOR","score":3}}
+        output=wr.render_results([game],labels)
+        self.assertIn("Example One (0-0)",output)
+        self.assertIn("Example Two (1-2)",output)
+        self.assertNotIn("Example Two (0-1)",output)
+        self.assertNotIn("Absent",output)
+        self.assertLess(output.index("MTL_light.svg"),output.index("Example One (0-0)"))
+        self.assertLess(output.index("TOR_light.svg"),output.index("Example Two (1-2)"))
+        self.assertNotIn("Example One",wr.render_results([game]))
+
     def test_empty_scoreboard(self):
         self.assertIn("No NHL games played.",wr.render_results([]))
 
