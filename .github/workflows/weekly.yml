@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       report_mode:
-        description: Send a scheduled report or a formatting preview (including season totals)
+        description: Send a scheduled report or a formatting preview (including nonbreaking statistics)
         required: true
         default: test
         type: choice
