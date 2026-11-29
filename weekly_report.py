@@ -196,6 +196,7 @@ def gradient(value, minimum, maximum, colors):
 
 def scheduled_games_table(headers, rows):
     """Three shared light-to-dark blue bands for days; separate white-grey totals."""
+    headers=["Name" if x=="Contestant" else x for x in headers]
     day_values = [cell[0] for row in rows for cell in row[1:-1]]
     total_values = [row[-1][0] for row in rows]
     day_min, day_max = (min(day_values), max(day_values)) if day_values else (0, 0)
@@ -205,7 +206,7 @@ def scheduled_games_table(headers, rows):
     widths = [34] + ([48/day_count] * day_count if day_count else []) + [18]
     out += "<colgroup>" + "".join(f'<col style="width:{w:.2f}%">' for w in widths) + "</colgroup>"
     out += "<tr>" + "".join(
-        '<th style="padding:7px 5px;background:#e9eff4;text-align:'+("left" if i==0 else "center")+';color:#29475c;font-size:12px;font-weight:700">'
+        '<th style="padding:7px 3px;white-space:nowrap;word-break:normal;background:#e9eff4;text-align:'+("left" if i==0 else "center")+';color:#29475c;font-size:12px;font-weight:700">'
         + h(x) + "</th>" for i,x in enumerate(headers)) + "</tr>"
     for row in rows:
         out += "<tr>"
@@ -226,7 +227,7 @@ def scheduled_games_table(headers, rows):
                         background = shades[min(2, int(fraction * 3))]
                     else:
                         background = shades[1]
-            out += ('<td style="padding:6px 5px;border-bottom:1px solid #ddd;'
+            out += ('<td style="padding:6px 3px;border-bottom:1px solid #ddd;'
                     f'background:{background};color:#000;text-align:'
                     + ("left" if index == 0 else "center") + '">' + stat_text(value) + "</td>")
         out += "</tr>"
@@ -239,14 +240,17 @@ def table(headers, rows, heat=False, compact_header=False):
     text_columns = {i for i,x in enumerate(headers) if x in ("Matchup","Player","Contestant","Name")}
     if headers == ["Rank","Contestant","Pts","Week","+/-","Behind lead","Behind money"]:
         out = out.replace("width:100%;", "width:100%;table-layout:fixed;font-size:12px;", 1)
-        out += '<colgroup>' + "".join(f'<col style="width:{w}%">' for w in (10,25,12,12,9,16,16)) + "</colgroup>"
+        out += '<colgroup>' + "".join(f'<col style="width:{w}%">' for w in (8,26,12,12,10,16,16)) + "</colgroup>"
     elif headers == ["Player","Pts","Round","Contestant"]:
         out = out.replace("width:100%;", "width:100%;table-layout:fixed;", 1)
-        out += '<colgroup>' + "".join(f'<col style="width:{w}%">' for w in (45,12,15,28)) + "</colgroup>"
+        out += '<colgroup>' + "".join(f'<col style="width:{w}%">' for w in (46,12,12,30)) + "</colgroup>"
     if matchup:
         # Make matchup / last-five information comfortably readable on phones.
         out += '<colgroup><col style="width:43%"><col style="width:12%"><col style="width:17%"><col style="width:28%"></colgroup>'
         out = out.replace('color:#000;text-align:left">', 'color:#000;text-align:left;table-layout:fixed">', 1)
+    display_headers = (["#","Name","Pts","Wk","+/−","−1st","−3rd"] if headers == ["Rank","Contestant","Pts","Week","+/-","Behind lead","Behind money"] else ["Player","Pts","Rnd","Name"] if headers == ["Player","Pts","Round","Contestant"] else headers)
+    dense=len(headers)>=5
+    header_size=11 if dense else 12
     if compact_header:
         # Keep the visual divider between successive matchups without
         # repeating column labels (roughly half the normal header height).
@@ -255,8 +259,8 @@ def table(headers, rows, heat=False, compact_header=False):
             for _ in headers) + '</tr>'
     else:
         out += '<tr>' + ''.join(
-            '<th style="padding:7px 5px;background:#e9eff4;text-align:'+("left" if i in text_columns else "center")+';color:#29475c;font-size:12px;font-weight:700">'+h(x)+'</th>'
-            for i,x in enumerate(headers)) + '</tr>'
+            '<th style="padding:7px 3px;white-space:nowrap;word-break:normal;background:#e9eff4;text-align:'+("left" if i in text_columns else "center")+';color:#29475c;font-size:'+str(header_size)+'px;font-weight:700">'+h(x)+'</th>'
+            for i,x in enumerate(display_headers)) + '</tr>'
     for i,row in enumerate(rows):
         out += "<tr>"
         for j,v in enumerate(row):
@@ -267,7 +271,7 @@ def table(headers, rows, heat=False, compact_header=False):
                 v=str(count)+(f" ({injured})" if injured else "")
             cell = str(v) if isinstance(v,Markup) else stat_text(v)
             alignment = ";text-align:left" if j in text_columns else ";text-align:center"
-            out+=f'<td style="padding:5px;border-bottom:1px solid #ddd;background:{bg};color:#000{alignment}">'+cell+'</td>'
+            out+=f'<td style="padding:5px 3px;border-bottom:1px solid #ddd;background:{bg};color:#000{alignment}">'+cell+'</td>'
         out += "</tr>"
     return out+"</table>"
 
@@ -338,6 +342,7 @@ def render_period(s,weekly=False,played=True):
         out+=field("Best Jump in Scoring Pace this Week"," & ".join(sorted(n for n,v in pace.items() if v==max(pace.values()))) if pace and max(pace.values())>0 else "N/A")
         out+=field("Biggest Standings Changes this Week",move_text(s,True))
         out+=section("Current Standings")+table(["Rank","Contestant","Pts","Week","+/-","Behind lead","Behind money"],[(s["ra"][n],n,s["after"][n],s["delta"][n],f"{s['moves'][n]:+d}" if s["moves"][n] else "—",max(s["after"].values())-s["after"][n],max(0,sorted(s["after"].values(),reverse=True)[min(2,len(s["after"])-1)]-s["after"][n])) for n in sorted(s["names"],key=lambda n:(s["ra"][n],n))])
+        out+=para("−1st and −3rd: points behind first and third place, respectively.")
     else:
         hits=[x for x in s["pd"] if x[0]>=4]
         if hits:
