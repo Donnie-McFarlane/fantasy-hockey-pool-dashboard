@@ -522,7 +522,7 @@ def main():
         while day.weekday() not in SUBJECTS: day-=DAY
     pool=relabel(pool,live_names(pool))
     subject,body=build_report(pool,day,format_test=args.format_test,personalize=args.personalize)
-    if args.personalize: subject+=" — Concise Legends Preview"
+    if args.personalize: subject+=" — Logo-Only Picks Preview"
     if args.test and not args.format_test: subject="[TEST] "+subject
     if args.preview: args.preview.write_text(body,encoding="utf-8")
     if not args.send: return
