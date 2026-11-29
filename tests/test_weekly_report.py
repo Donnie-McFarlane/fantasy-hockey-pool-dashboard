@@ -54,6 +54,14 @@ class PickRules(unittest.TestCase):
 
 
 class DisplayRules(unittest.TestCase):
+    def test_compact_statistics_do_not_wrap(self):
+        sample=wr.stat_text("Cutter Gauthier (23-9)*; 3-1-1; (+2); 12***; 4 pts; (2026-11-27)")
+        for token in ("(23-9)*","3-1-1","(+2)","12***","4&nbsp;pts","(2026-11-27)"):
+            self.assertIn('<span style="white-space:nowrap">'+token+'</span>',sample)
+        self.assertTrue(sample.startswith("Cutter Gauthier "))
+        self.assertIn("&lt;unsafe&gt;",wr.stat_text("<unsafe>"))
+        self.assertIn('white-space:nowrap">3-1-1</span>',wr.table(["Last 5"],[["3-1-1"]]))
+
     def test_ordinals(self):
         self.assertEqual(wr.ordinal(1), "1st")
         self.assertEqual(wr.ordinal(2), "2nd")
@@ -169,12 +177,12 @@ class DisplayRules(unittest.TestCase):
         labels=wr.completed_player_labels(players,logs)
         game={"id":101,"homeTeam":{"abbrev":"MTL","score":4},"awayTeam":{"abbrev":"TOR","score":3}}
         output=wr.render_results([game],labels)
-        self.assertIn("Example One (0-0)",output)
-        self.assertIn("Example Two (1-2)",output)
-        self.assertNotIn("Example Two (0-1)",output)
+        self.assertIn('Example One <span style="white-space:nowrap">(0-0)</span>',output)
+        self.assertIn('Example Two <span style="white-space:nowrap">(1-2)</span>',output)
+        self.assertNotIn('Example Two <span style="white-space:nowrap">(0-1)</span>',output)
         self.assertNotIn("Absent",output)
-        self.assertLess(output.index("MTL_light.svg"),output.index("Example One (0-0)"))
-        self.assertLess(output.index("TOR_light.svg"),output.index("Example Two (1-2)"))
+        self.assertLess(output.index("MTL_light.svg"),output.index('Example One <span style="white-space:nowrap">(0-0)</span>'))
+        self.assertLess(output.index("TOR_light.svg"),output.index('Example Two <span style="white-space:nowrap">(1-2)</span>'))
         self.assertNotIn("Example One",wr.render_results([game]))
 
     def test_empty_scoreboard(self):
@@ -196,10 +204,10 @@ class DisplayRules(unittest.TestCase):
         for color in ("#dfedf9","#a6c8eb","#5e97cb"):
             self.assertIn(f"background:{color}",markup)
         self.assertNotIn("#f1a1a6",markup)
-        self.assertIn(">1*</td>",markup)
-        self.assertIn(">4**</td>",markup)
-        self.assertIn(">5***</td>",markup)
-        self.assertIn(">17*</td>",markup)
+        self.assertIn('white-space:nowrap">1*</span></td>',markup)
+        self.assertIn('white-space:nowrap">4**</span></td>',markup)
+        self.assertIn('white-space:nowrap">5***</span></td>',markup)
+        self.assertIn('white-space:nowrap">17*</span></td>',markup)
         self.assertNotIn("(3)",markup)
         self.assertIn('width:34.00%',markup)
         self.assertIn('width:24.00%',markup)
