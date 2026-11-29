@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import statistics
 import unicodedata
 from zoneinfo import ZoneInfo
 
@@ -21,7 +22,7 @@ def name_key(name):
     return re.sub("[^a-z]", "", unicodedata.normalize("NFKD", name.lower()).encode("ascii", "ignore").decode())
 
 
-def build(pool, source_dir):
+def build(pool, source_dir, reconcile=False):
     draft = json.loads((ROOT / "draft.json").read_text())
     end = dt.date.fromisoformat(pool["end"])
     today = dt.datetime.now(ZoneInfo("America/Toronto")).date()
@@ -63,6 +64,42 @@ def build(pool, source_dir):
             week[ident] = week.get(ident, 0) + row["points"]
             if day == end:
                 night[ident] = night.get(ident, 0) + row["points"]
+
+    if reconcile:
+        history = {r["date"]:r for r in pool["history"]}
+        # Full season player logs are retrieved once per roster player. They
+        # supply the pre-window baseline without trusting stale player totals.
+        def season_log(p):
+            ident=p["playerId"]
+            data=fetch(f"https://api-web.nhle.com/v1/player/{ident}/game-log/20262027/2")
+            games=data["gameLog"]
+            keys=[g["gameId"] for g in games]
+            if len(keys)!=len(set(keys)): raise ValueError("Duplicate game log")
+            return ident, sum(int(g["points"]) for g in games if g["gameDate"]<str(start))
+        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as executor:
+            baseline=dict(executor.map(season_log,players))
+        for c in pool["contestants"]:
+            name=c["name"]
+            running=sum(baseline[p["playerId"]] for p in c["players"])
+            prior=history[str(start-dt.timedelta(days=1))][name]
+            if running!=prior:
+                raise ValueError(f"{name}: correction predates rolling window; full historical rebuild required")
+            for day,records in zip(dates,day_rows):
+                gained=sum(r["points"] for r in records if r["playerId"] in {p["playerId"] for p in c["players"]})
+                running+=gained
+                old=history[str(day)][name]
+                if old!=running: print(f"Scoring reconciliation {day}: {name} {old} -> {running}",flush=True)
+                history[str(day)][name]=running
+                for update in pool.get("updates",[]):
+                    if update["date"]==str(day): update["dailyContestantPoints"][name]=gained
+            c["actualPoints"]=running
+            for p in c["players"]:
+                ident=p["playerId"]
+                p["nhlPoints"]=baseline[ident]+week.get(ident,0)
+                p["difference"]=p["nhlPoints"]-p["pdfPoints"]
+            if sum(p["nhlPoints"] for p in c["players"])!=running: raise ValueError("Reconciliation failed")
+        pool["medianPoints"]=statistics.median(c["actualPoints"] for c in pool["contestants"])
+        pool["observedMedianPointsPerDay"]=pool["medianPoints"]/pool["days"]
 
     def player_row(p):
         ident = str(p["playerId"])
