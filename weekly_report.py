@@ -131,7 +131,7 @@ def summarize(pool, logs, first, last, draft):
 def h(v): return html.escape(str(v))
 def stat_text(value):
     """Escape text and keep compact statistics intact without binding names."""
-    pattern = r"\([^()\n]+\)\**|(?<![\w])\d+(?:[-–]\d+)+\**(?!\w)|(?<![\w])\d+\*+|(?<!\w)[+-]\d+(?!\w)|(?<!\w)\d+ (?:pts|points|goals)(?!\w)"
+    pattern = r"\([^()\n]{1,24}\)\**|(?<![\w])\d+(?:[-–]\d+)+\**(?!\w)|(?<![\w])\d+\*+|(?<!\w)[+-]\d+(?!\w)|(?<!\w)\d+ (?:pts|points|goals)(?!\w)"
     value = str(value)
     chunks = []
     end = 0
@@ -198,8 +198,8 @@ def scheduled_games_table(headers, rows):
     widths = [34] + ([48/day_count] * day_count if day_count else []) + [18]
     out += "<colgroup>" + "".join(f'<col style="width:{w:.2f}%">' for w in widths) + "</colgroup>"
     out += "<tr>" + "".join(
-        '<th style="padding:7px 5px;background:#e9eff4;text-align:center;color:#29475c;font-size:12px;font-weight:700">'
-        + h(x) + "</th>" for x in headers) + "</tr>"
+        '<th style="padding:7px 5px;background:#e9eff4;text-align:'+("left" if i==0 else "center")+';color:#29475c;font-size:12px;font-weight:700">'
+        + h(x) + "</th>" for i,x in enumerate(headers)) + "</tr>"
     for row in rows:
         out += "<tr>"
         for index, cell in enumerate(row):
@@ -229,6 +229,13 @@ def scheduled_games_table(headers, rows):
 def table(headers, rows, heat=False, compact_header=False):
     out='<table style="border-collapse:collapse;width:100%;color:#000;text-align:left">'
     matchup = headers == ["Matchup", "Pts", "Rank", "Last 5"]
+    text_columns = {i for i,x in enumerate(headers) if x in ("Matchup","Player","Contestant","Name")}
+    if headers == ["Rank","Contestant","Pts","Week","+/-","Behind lead","Behind money"]:
+        out = out.replace("width:100%;", "width:100%;table-layout:fixed;font-size:12px;", 1)
+        out += '<colgroup>' + "".join(f'<col style="width:{w}%">' for w in (10,25,12,12,9,16,16)) + "</colgroup>"
+    elif headers == ["Player","Pts","Round","Contestant"]:
+        out = out.replace("width:100%;", "width:100%;table-layout:fixed;", 1)
+        out += '<colgroup>' + "".join(f'<col style="width:{w}%">' for w in (45,12,15,28)) + "</colgroup>"
     if matchup:
         # Make matchup / last-five information comfortably readable on phones.
         out += '<colgroup><col style="width:43%"><col style="width:12%"><col style="width:17%"><col style="width:28%"></colgroup>'
@@ -241,7 +248,7 @@ def table(headers, rows, heat=False, compact_header=False):
             for _ in headers) + '</tr>'
     else:
         out += '<tr>' + ''.join(
-            '<th style="padding:7px 5px;background:#e9eff4;text-align:'+("left" if matchup and i==0 else "center")+';color:#29475c;font-size:12px;font-weight:700">'+h(x)+'</th>'
+            '<th style="padding:7px 5px;background:#e9eff4;text-align:'+("left" if i in text_columns else "center")+';color:#29475c;font-size:12px;font-weight:700">'+h(x)+'</th>'
             for i,x in enumerate(headers)) + '</tr>'
     for i,row in enumerate(rows):
         out += "<tr>"
@@ -252,7 +259,7 @@ def table(headers, rows, heat=False, compact_header=False):
                 bg=f"rgb({255-int(min(count,12)*6)},{255-int(min(count,12)*2)},{255-int(min(count,12)*3)})"
                 v=str(count)+(f" ({injured})" if injured else "")
             cell = str(v) if isinstance(v,Markup) else stat_text(v)
-            alignment = (";text-align:center" if j else ";text-align:left") if matchup else ""
+            alignment = ";text-align:left" if j in text_columns else ";text-align:center"
             out+=f'<td style="padding:5px;border-bottom:1px solid #ddd;background:{bg};color:#000{alignment}">'+cell+'</td>'
         out += "</tr>"
     return out+"</table>"
@@ -524,7 +531,7 @@ def main():
         while day.weekday() not in SUBJECTS: day-=DAY
     pool=relabel(pool,live_names(pool))
     subject,body=build_report(pool,day,format_test=args.format_test,personalize=args.personalize)
-    if args.personalize: subject+=" — Column Alignment Preview"
+    if args.personalize: subject+=" — Formatting Audit Preview"
     if args.test and not args.format_test: subject="[TEST] "+subject
     if args.preview: args.preview.write_text(body,encoding="utf-8")
     if not args.send: return
