@@ -30,7 +30,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   email:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[prepare-today]') || contains(github.event.head_commit.message, '[diagnostic-today]'))))
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[prepare-today]') || contains(github.event.head_commit.message, '[diagnostic-today]') || contains(github.event.head_commit.message, '[format-preview]'))))
     runs-on: ubuntu-latest
     timeout-minutes: 40
     environment: live
@@ -82,6 +82,9 @@ jobs:
         run: |
           if [[ "${{ github.event_name }}" == "push" && "${{ contains(github.event.head_commit.message, '[diagnostic-today]') }}" == "true" ]]; then
             python3 weekly_report.py --checkpoint "$RUNNER_TEMP/scores.json" --report-date 2026-11-29 --format-test --diagnostic --send
+          elif [[ "${{ github.event_name }}" == "push" && "${{ contains(github.event.head_commit.message, '[format-preview]') }}" == "true" ]]; then
+            if [[ -z "$WEEKLY_SENDER" ]]; then echo '::error::WEEKLY_SENDER missing'; exit 1; fi
+            python3 weekly_report.py --checkpoint "$RUNNER_TEMP/scores.json" --report-date 2026-11-29 --format-test --send
           elif [[ "${{ github.event_name }}" == "workflow_dispatch" && "${{ inputs.report_mode }}" != "full" ]]; then
             args=(--format-test --send)
             if [[ -n "$REPORT_DATE" ]]; then args+=(--report-date "$REPORT_DATE"); fi
