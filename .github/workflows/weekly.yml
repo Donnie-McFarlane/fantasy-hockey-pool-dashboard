@@ -73,6 +73,8 @@ jobs:
         if: steps.timing.outputs.send != 'false'
         env:
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          WEEKLY_SENDER: ${{ secrets.WEEKLY_SENDER }}
+          REPORT_RECIPIENT_MAP: ${{ secrets.REPORT_RECIPIENT_MAP }}
           WEEKLY_RECIPIENTS: ${{ secrets.WEEKLY_RECIPIENTS }}
           CONTESTANT_NAMES: ${{ secrets.CONTESTANT_NAMES }}
           REPORT_DATE: ${{ inputs.report_date }}
