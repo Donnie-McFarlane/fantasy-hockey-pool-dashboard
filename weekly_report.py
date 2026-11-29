@@ -17,6 +17,7 @@ import smtplib
 import ssl
 import subprocess
 from email.message import EmailMessage
+from email.utils import make_msgid
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -297,6 +298,14 @@ def render_period(s,weekly=False,played=True):
         out+=field("Biggest Climb in Standings",move_text(s))
     return out
 
+def season_player_label(name, games, cutoff, injured=False):
+    """Regular-season goals and assists through the report cutoff."""
+    eligible=[g for g in games if g["gameDate"]<=str(cutoff)]
+    goals=sum(int(g["goals"]) for g in eligible)
+    assists=sum(int(g["assists"]) for g in eligible)
+    return f"{name} ({goals}-{assists})"+("*" if injured else "")
+
+
 def completed_player_labels(players, logs):
     """Index actual player appearances by NHL game ID and team."""
     labels=defaultdict(list)
@@ -461,8 +470,8 @@ def build_report(pool,day,format_test=False,personalize=None):
             ident=p["playerId"]; info=board.get(ident,{})
             old=[g for g in logs[ident] if g["gameDate"]<=str(last)]
             team=(info.get("team") if pool["end"]==str(last) else None) or (max(old,key=lambda g:g["gameDate"]).get("teamAbbrev") if old else None) or draft[str(ident)][2]
-            personal_teams[team].append(p["name"]+("*" if info.get("injury") and (format_test or pool["end"]==str(last)) else ""))
-        out+=para("Your rostered players are shown below their NHL teams; * indicates a listed injury.")
+            personal_teams[team].append(season_player_label(p["name"],logs[ident],last,bool(info.get("injury")) and (format_test or pool["end"]==str(last))))
+        out+=para("Your players’ season totals are shown as goals–assists; * indicates a listed injury.")
     first_matchup=True
     for d in upcoming:
         out+=f'<h4 style="font-size:13px;text-align:center;color:#35586f;margin:14px 0 5px">{d:%A}</h4>'
@@ -500,7 +509,7 @@ def main():
         while day.weekday() not in SUBJECTS: day-=DAY
     pool=relabel(pool,live_names(pool))
     subject,body=build_report(pool,day,format_test=args.format_test,personalize=args.personalize)
-    if args.personalize: subject+=" — Personalized Preview"
+    if args.personalize: subject+=" — Personalized Season Stats Preview"
     if args.test and not args.format_test: subject="[TEST] "+subject
     if args.preview: args.preview.write_text(body,encoding="utf-8")
     if not args.send: return
@@ -509,6 +518,7 @@ def main():
     password=os.environ["GMAIL_APP_PASSWORD"]
     if not args.test and not args.format_test and not args.report_date and not (10 <= dt.datetime.now(TZ).hour < 11): raise ValueError("Outside 10–11 a.m. Toronto delivery window")
     mid=f"<batspool-{day}{'-format-test' if args.format_test else '-test' if args.test else ''}@gmail.com>"
+    if args.format_test or args.test: mid=make_msgid(domain="gmail.com")
     with imaplib.IMAP4_SSL("imap.gmail.com",timeout=30) as imap:
         imap.login(SENDER,password)
         status,_=imap.select('"[Gmail]/Sent Mail"',readonly=True)
