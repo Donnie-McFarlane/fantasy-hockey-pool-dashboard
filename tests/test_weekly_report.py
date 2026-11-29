@@ -278,6 +278,51 @@ class DisplayRules(unittest.TestCase):
         self.assertIn("text-align:left", wr.table(["Name"], [["Example"]]))
         self.assertIn('text-align:center', wr.section("Looking Ahead"))
 
+    def test_all_data_table_alignment(self):
+        for headers,row in [
+            (["Player","Pts","Round","Contestant"],["Long Player Name",4,1,"Name"]),
+            (["Contestant","Pts"],["Name",4]),
+            (["Rank","Contestant","Pts","Week","+/-","Behind lead","Behind money"],[1,"Name",123,12,"+2",0,0]),
+        ]:
+            output=wr.table(headers,[row])
+            for header in headers:
+                align="left" if header in ("Player","Contestant") else "center"
+                self.assertIn('text-align:'+align+';color:#29475c;font-size:12px;font-weight:700">'+header,output)
+            self.assertIn('color:#000;text-align:left">Name',output)
+        self.assertIn('text-align:left;color:#29475c;font-size:12px;font-weight:700">Contestant',wr.scheduled_games_table(["Contestant","Sun","Mon","Tue","Total"],[["Name",(1,0),(2,1),(3,0),(6,1)]]))
+
+    def test_logo_only_picks(self):
+        label=wr.player_label("Example Player","TOR")
+        self.assertIn("TOR_light.svg",label)
+        self.assertIn("Example Player",label)
+        self.assertNotIn("(TOR)",label)
+
+    def test_complete_edition_rendering(self):
+        from datetime import date
+        import json
+        from pathlib import Path
+        # Use synthetic fixtures rather than live network calls or private data.
+        names=[f"Contestant {i}" for i in range(11)]
+        roster=[{"name":n,"players":[{"name":f"Player {i*12+j}","playerId":i*12+j+1} for j in range(12)]} for i,n in enumerate(names)]
+        draft={str(i+1):[i%12+1,"Player","TOR"] for i in range(132)}
+        for day in (date(2026,11,25),date(2026,11,27),date(2026,11,29)):
+            first,last,future=wr.windows(day)
+            history=[dict(date=str(d),**{n:0 for n in names}) for d in wr.dates(day-8*wr.DAY,last)]
+            pool={"end":str(last),"contestants":roster,"history":history,"playerBoard":{"rows":[]}}
+            for personalize in (None,names[0]):
+                with patch.object(Path,"read_text",return_value=json.dumps(draft)), patch.object(wr,"game_log",side_effect=lambda p:(p["playerId"],[])), patch.object(wr,"score_day",return_value=[]):
+                    subject,body=wr.build_report(pool,day,format_test=True,personalize=personalize)
+                self.assertEqual(subject,wr.SUBJECTS[day.weekday()]+" | Batspool2027")
+                for title in ("Around the NHL","Looking Ahead","Scheduled Player Games","Upcoming NHL Games","No NHL games played.","No NHL games scheduled.","N/A"):
+                    self.assertIn(title,body)
+                self.assertEqual(body.count("<table"),body.count("</table>"))
+                self.assertEqual(body.count("<tr>"),body.count("</tr>"))
+                self.assertTrue(body.endswith("</body></html>"))
+                self.assertEqual("Week in Review" in body,day.weekday()==6)
+                self.assertEqual("Current Standings" in body,day.weekday()==6)
+                self.assertEqual("Season stats:" in body,bool(personalize))
+                self.assertNotIn("Top 0 Picks",body)
+
     def test_report_versions_are_shared(self):
         self.assertEqual(wr.SUBJECTS[2], "The SMT Report")
         self.assertEqual(wr.SUBJECTS[4], "The Friday Check-Up")
