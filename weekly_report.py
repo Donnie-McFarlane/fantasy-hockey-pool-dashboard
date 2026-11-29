@@ -25,7 +25,7 @@ from scripts.player_board import fetch
 from render_chart import live_names, relabel
 
 TZ = ZoneInfo("America/Toronto")
-SENDER = "mcfarlane.donnie@gmail.com"
+SENDER = os.environ.get("WEEKLY_SENDER", "")
 RECIPIENTS = tuple(os.environ.get("WEEKLY_RECIPIENTS", "").replace(",", " ").split())
 DASHBOARD = "https://batspool2027-private.pages.dev/"
 SEASON = "20262027"
@@ -543,6 +543,23 @@ def main():
         day=dt.date.fromisoformat(pool["end"])+DAY
         while day.weekday() not in SUBJECTS: day-=DAY
     pool=relabel(pool,live_names(pool))
+    if (args.send or args.draft) and not args.format_test:
+        try:
+            mapping=json.loads(os.environ["REPORT_RECIPIENT_MAP"])
+            if set(mapping)!=set(RECIPIENTS) or len(mapping)!=2 or SENDER not in mapping:
+                raise ValueError
+            names={c["name"] for c in pool["contestants"]}
+            if not set(mapping.values())<=names or len(set(mapping.values()))!=2:
+                raise ValueError
+        except (KeyError, ValueError, TypeError):
+            raise ValueError("Invalid private recipient configuration") from None
+        if args.test: raise ValueError("Use sender-only format test")
+        if pool["end"]!=str(day-DAY) or pool.get("playerBoard",{}).get("injuryDate")!=str(day):
+            raise ValueError("Report checkpoint or injury data not current")
+        reports=[(recipient,*build_report(pool,day,personalize=mapping[recipient])) for recipient in sorted(mapping)]
+        for index,(recipient,subject,body) in enumerate(reports):
+            deliver(args,day,subject,body,(recipient,),f"<batspool-{day}-recipient-{index+1}@gmail.com>")
+        return
     subject,body=build_report(pool,day,format_test=args.format_test,personalize=args.personalize,diagnostic=args.diagnostic)
     if args.diagnostic: subject="[DIAGNOSTIC TEST] "+subject
     if args.personalize: subject+=" — Formatting Audit Preview"
@@ -551,10 +568,12 @@ def main():
     if not (args.send or args.draft): return
     recipients=(SENDER,) if args.format_test else RECIPIENTS
     if not args.format_test and (len(RECIPIENTS)!=2 or len(set(RECIPIENTS))!=2 or SENDER not in RECIPIENTS): raise ValueError("Invalid recipient configuration")
+    deliver(args,day,subject,body,recipients,make_msgid(domain="gmail.com"))
+
+
+def deliver(args,day,subject,body,recipients,mid):
     password=os.environ["GMAIL_APP_PASSWORD"]
     if not args.draft and not args.test and not args.format_test and not args.report_date and not (10 <= dt.datetime.now(TZ).hour < 11): raise ValueError("Outside 10–11 a.m. Toronto delivery window")
-    mid=f"<batspool-{day}{'-format-test' if args.format_test else '-test' if args.test else ''}@gmail.com>"
-    if args.format_test or args.test: mid=make_msgid(domain="gmail.com")
     with imaplib.IMAP4_SSL("imap.gmail.com",timeout=30) as imap:
         imap.login(SENDER,password)
         status,_=imap.select('"[Gmail]/Sent Mail"',readonly=True)
