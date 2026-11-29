@@ -96,7 +96,7 @@ def top_picks(players):
             selected += third
     return selected[:5]
 
-def summarize(pool, logs, first, last, draft):
+def summarize(pool, logs, first, last, draft, diagnostic=False):
     names=[c["name"] for c in pool["contestants"]]
     history={x["date"]:x for x in pool["history"]}
     before={n:history[str(first-DAY)][n] for n in names}
@@ -118,9 +118,16 @@ def summarize(pool, logs, first, last, draft):
             round_no,_,team=draft[str(ident)]
             prior=[g for g in games if g["gameDate"]<=str(last)]
             players.append(dict(name=p["name"],owner=c["name"],round=int(round_no),team=prior[0].get("teamAbbrev",team) if prior else team,points=sum(daily.values()),goals=sum(int(g["goals"]) for g in eligible),season=sum(int(g["points"]) for g in prior)))
+    discrepancies=[]
     for n in names:
-        if delta[n]!=sum(p["points"] for p in players if p["owner"]==n):
-            raise ValueError("Player totals disagree with checkpoint")
+        actual=sum(p["points"] for p in players if p["owner"]==n)
+        if delta[n]!=actual:
+            if not diagnostic: raise ValueError("Player totals disagree with checkpoint")
+            discrepancies.append([n,str(first)+" to "+str(last),delta[n],actual,actual-delta[n]])
+            for d in dates(first,last):
+                saved=history[str(d)][n]-history[str(d-DAY)][n]
+                observed=cd[n,str(d)]
+                if saved!=observed: discrepancies.append([n,str(d),saved,observed,observed-saved])
     ordered=sorted(names,key=lambda n:(-delta[n],n.casefold()))
     rounds=[min((p for p in players if p["round"]==i),key=player_key,default=None) for i in range(1,13)]
     elapsed=(first-DAY-dt.date.fromisoformat(pool["history"][0]["date"])).days+1
@@ -418,7 +425,7 @@ def team_stats(day, teams):
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
         return dict(ex.map(one,sorted(teams)))
 
-def build_report(pool,day,format_test=False,personalize=None):
+def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
     first,last,future=windows(day)
     if pool["end"]<str(last): raise ValueError("Stale checkpoint")
     roster=[p for c in pool["contestants"] for p in c["players"]]
@@ -449,11 +456,14 @@ def build_report(pool,day,format_test=False,personalize=None):
     # Centre all non-table content following the introduction, retaining
     # table-specific alignment for player names, scores, and numeric cells.
     out+='<div style="text-align:center">'
-    s=summarize(pool,logs,first,last,draft)
+    s=summarize(pool,logs,first,last,draft,diagnostic)
     out+=render_period(s,played=bool(past))
     if day.weekday()==6:
-        week=summarize(pool,logs,day-7*DAY,last,draft)
+        week=summarize(pool,logs,day-7*DAY,last,draft,diagnostic)
         out+=render_period(week,True,any(p["points"] for p in week["players"]))
+    if diagnostic:
+        rows=s['discrepancies']+(week['discrepancies'] if day.weekday()==6 else [])
+        out=section('Diagnostic test — unreconciled statistics')+para('Dashboard and NHL game-log totals may differ. Injury indicators reflect the saved checkpoint.')+table(['Contestant','Period','Dashboard','NHL','Difference'],rows)+out
     personal_players=[]
     if personalize:
         matches=[c for c in pool["contestants"] if c["name"].casefold()==personalize.casefold()]
@@ -518,11 +528,13 @@ def main():
     parser.add_argument("--report-date",type=dt.date.fromisoformat)
     parser.add_argument("--send",action="store_true")
     parser.add_argument("--draft",action="store_true")
+    parser.add_argument("--diagnostic",action="store_true")
     parser.add_argument("--test",action="store_true")
     parser.add_argument("--format-test",action="store_true",help="Render production formatting with available injury data; send only to the sender.")
     parser.add_argument("--personalize",help="Contestant name for a sender-only formatting preview")
     parser.add_argument("--preview",type=Path)
     args=parser.parse_args()
+    if args.diagnostic and (not args.format_test or args.draft): parser.error("Diagnostic requires sender-only format test")
     if args.personalize and not args.format_test: parser.error("--personalize requires --format-test")
     now=dt.datetime.now(TZ)
     pool=json.loads(args.checkpoint.read_text())
@@ -531,7 +543,8 @@ def main():
         day=dt.date.fromisoformat(pool["end"])+DAY
         while day.weekday() not in SUBJECTS: day-=DAY
     pool=relabel(pool,live_names(pool))
-    subject,body=build_report(pool,day,format_test=args.format_test,personalize=args.personalize)
+    subject,body=build_report(pool,day,format_test=args.format_test,personalize=args.personalize,diagnostic=args.diagnostic)
+    if args.diagnostic: subject="[DIAGNOSTIC TEST] "+subject
     if args.personalize: subject+=" — Formatting Audit Preview"
     if args.test and not args.format_test: subject="[TEST] "+subject
     if args.preview: args.preview.write_text(body,encoding="utf-8")
