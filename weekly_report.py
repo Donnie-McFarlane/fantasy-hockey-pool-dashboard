@@ -371,7 +371,7 @@ def team_stats(day, teams):
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
         return dict(ex.map(one,sorted(teams)))
 
-def build_report(pool,day,format_test=False):
+def build_report(pool,day,format_test=False,personalize=None):
     first,last,future=windows(day)
     if pool["end"]<str(last): raise ValueError("Stale checkpoint")
     roster=[p for c in pool["contestants"] for p in c["players"]]
@@ -432,6 +432,16 @@ def build_report(pool,day,format_test=False):
     clubs=set().union(*teams_by_day.values())
     stats=team_stats(last,clubs) if clubs else {}
     out+=subheading("Upcoming NHL Games")+para("Pts = season standings points; Rank = NHL league position (1–32); Last 5 = wins–losses–overtime losses.")
+    personal_teams=defaultdict(list)
+    if personalize:
+        matches=[c for c in pool["contestants"] if c["name"].casefold()==personalize.casefold()]
+        if len(matches)!=1: raise ValueError("Personalized contestant not uniquely identified")
+        for p in matches[0]["players"]:
+            ident=p["playerId"]; info=board.get(ident,{})
+            old=[g for g in logs[ident] if g["gameDate"]<=str(last)]
+            team=(info.get("team") if pool["end"]==str(last) else None) or (max(old,key=lambda g:g["gameDate"]).get("teamAbbrev") if old else None) or draft[str(ident)][2]
+            personal_teams[team].append(p["name"]+("*" if info.get("injury") and (format_test or pool["end"]==str(last)) else ""))
+        out+=para("Your rostered players are shown below their NHL teams; * indicates a listed injury.")
     first_matchup=True
     for d in upcoming:
         out+=f'<h4 style="font-size:13px;text-align:center;color:#35586f;margin:14px 0 5px">{d:%A}</h4>'
@@ -441,6 +451,8 @@ def build_report(pool,day,format_test=False):
             for side in ("awayTeam","homeTeam"):
                 team=g[side]["abbrev"]
                 text=logo(team)+h(team)+(" @" if side=="awayTeam" else "")
+                if personal_teams.get(team):
+                    text+='<div style="font-size:12px;line-height:1.4;color:#173b55;font-weight:600;padding:3px 0 2px 8px">'+ "<br>".join(h(n) for n in sorted(personal_teams[team]))+"</div>"
                 rows.append((Markup(text),*stats.get(team,("N/A",)*3)))
             out+=table(["Matchup","Pts","Rank","Last 5"],rows,compact_header=not first_matchup)
             first_matchup=False
@@ -455,8 +467,10 @@ def main():
     parser.add_argument("--send",action="store_true")
     parser.add_argument("--test",action="store_true")
     parser.add_argument("--format-test",action="store_true",help="Render production formatting with available injury data; send only to the sender.")
+    parser.add_argument("--personalize",help="Contestant name for a sender-only formatting preview")
     parser.add_argument("--preview",type=Path)
     args=parser.parse_args()
+    if args.personalize and not args.format_test: parser.error("--personalize requires --format-test")
     now=dt.datetime.now(TZ)
     pool=json.loads(args.checkpoint.read_text())
     day=args.report_date or now.date()
@@ -464,7 +478,8 @@ def main():
         day=dt.date.fromisoformat(pool["end"])+DAY
         while day.weekday() not in SUBJECTS: day-=DAY
     pool=relabel(pool,live_names(pool))
-    subject,body=build_report(pool,day,format_test=args.format_test)
+    subject,body=build_report(pool,day,format_test=args.format_test,personalize=args.personalize)
+    if args.personalize: subject+=" — Personalized Preview"
     if args.test and not args.format_test: subject="[TEST] "+subject
     if args.preview: args.preview.write_text(body,encoding="utf-8")
     if not args.send: return
