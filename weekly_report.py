@@ -517,6 +517,7 @@ def main():
     parser.add_argument("--checkpoint",required=True,type=Path)
     parser.add_argument("--report-date",type=dt.date.fromisoformat)
     parser.add_argument("--send",action="store_true")
+    parser.add_argument("--draft",action="store_true")
     parser.add_argument("--test",action="store_true")
     parser.add_argument("--format-test",action="store_true",help="Render production formatting with available injury data; send only to the sender.")
     parser.add_argument("--personalize",help="Contestant name for a sender-only formatting preview")
@@ -534,11 +535,11 @@ def main():
     if args.personalize: subject+=" — Formatting Audit Preview"
     if args.test and not args.format_test: subject="[TEST] "+subject
     if args.preview: args.preview.write_text(body,encoding="utf-8")
-    if not args.send: return
+    if not (args.send or args.draft): return
     recipients=(SENDER,) if args.format_test else RECIPIENTS
     if not args.format_test and (len(RECIPIENTS)!=2 or len(set(RECIPIENTS))!=2 or SENDER not in RECIPIENTS): raise ValueError("Invalid recipient configuration")
     password=os.environ["GMAIL_APP_PASSWORD"]
-    if not args.test and not args.format_test and not args.report_date and not (10 <= dt.datetime.now(TZ).hour < 11): raise ValueError("Outside 10–11 a.m. Toronto delivery window")
+    if not args.draft and not args.test and not args.format_test and not args.report_date and not (10 <= dt.datetime.now(TZ).hour < 11): raise ValueError("Outside 10–11 a.m. Toronto delivery window")
     mid=f"<batspool-{day}{'-format-test' if args.format_test else '-test' if args.test else ''}@gmail.com>"
     if args.format_test or args.test: mid=make_msgid(domain="gmail.com")
     with imaplib.IMAP4_SSL("imap.gmail.com",timeout=30) as imap:
@@ -554,6 +555,21 @@ def main():
     msg["From"]=SENDER; msg["To"]=", ".join(recipients); msg["Subject"]=subject; msg["Message-ID"]=mid
     msg.set_content("View the HTML report in your email client: "+DASHBOARD)
     msg.add_alternative(body,subtype="html")
+    if args.draft:
+        if args.test or args.format_test: raise ValueError("Draft mode requires production report")
+        with imaplib.IMAP4_SSL("imap.gmail.com",timeout=30) as imap:
+            imap.login(SENDER,password)
+            status,_=imap.select('"[Gmail]/Drafts"',readonly=True)
+            if status!="OK": raise RuntimeError("Cannot inspect drafts")
+            status,data=imap.search(None,"HEADER","Message-ID",mid)
+            if status!="OK": raise RuntimeError("Cannot verify prior draft")
+            if data[0]:
+                print("Report draft already exists; skipping")
+                return
+            status,_=imap.append('"[Gmail]/Drafts"',r"\Draft",None,msg.as_bytes())
+            if status!="OK": raise RuntimeError("Draft creation failed")
+        print("Report draft created")
+        return
     with smtplib.SMTP_SSL("smtp.gmail.com",465,context=ssl.create_default_context(),timeout=30) as smtp:
         smtp.login(SENDER,password)
         refused=smtp.send_message(msg,to_addrs=recipients)
