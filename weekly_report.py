@@ -443,16 +443,16 @@ def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
          '<div style="font-size:13px;color:#587084;margin-top:5px">' + h(SUBJECTS[day.weekday()]) +
          f' &bull; {day:%B %d, %Y}</div></div>') + para(f"Good morning and Happy {day:%A}!")
     if day.weekday()==6: out+=para("(The Week in Review follows below)")
-    night=slate[last]
-    goals=sum(g["homeTeam"]["score"]+g["awayTeam"]["score"]-(g.get("gameOutcome",{}).get("lastPeriodType")=="SO") for g in night)
-    intro=f"Last night, {len(night)} NHL {'game was' if len(night)==1 else 'games were'} played, with {goals} {'goal' if goals==1 else 'goals'} scored." if night else "There were no NHL games last night."
     by_day=defaultdict(list)
     for (d,g),hits in zip(past,highlights):
         by_day[d].extend(hits)
     paragraphs=[]
-    for d in sorted(by_day,reverse=True):
+    for d in reversed(dates(first,last)):
+        games=slate[d]
         hits=by_day[d]
-        if not hits: continue
+        goals=sum(g["homeTeam"]["score"]+g["awayTeam"]["score"]-(g.get("gameOutcome",{}).get("lastPeriodType")=="SO") for g in games)
+        when="Last night" if d==last else f"On {d:%A}"
+        intro=(f"{when}, {len(games)} NHL {'game was' if len(games)==1 else 'games were'} played, with {goals} {'goal' if goals==1 else 'goals'} scored." if games else f"{when}, no NHL games were played.")
         clauses=[]
         tiers=defaultdict(list)
         for name,goals,pts,team in hits:
@@ -468,12 +468,9 @@ def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
             joined=names[0] if len(names)==1 else ", ".join(names[:-1])+" and "+names[-1]
             clauses.append((pts,joined+(" each" if len(names)>1 else "")+" recorded "+stat_text(f"{pts} points")))
         ordered=[s for _,s in sorted(clauses,key=lambda x:-x[0])]
-        sentence="; ".join(ordered)+"."
-        if d==last:
-            intro+=" "+sentence
-        else:
-            paragraphs.append("<p>On "+h(d.strftime("%A"))+", "+sentence+"</p>")
-    out+="<p>"+intro+"</p>"+"".join(paragraphs)+para("Here’s what happened in the pool:")
+        if ordered: intro+=" "+"; ".join(ordered)+"."
+        paragraphs.append("<p>"+intro+"</p>")
+    out+="".join(paragraphs)+para("Here’s what happened in the pool:")
     # Centre all non-table content following the introduction, retaining
     # table-specific alignment for player names, scores, and numeric cells.
     out+='<div style="text-align:center">'
