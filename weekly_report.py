@@ -297,7 +297,22 @@ def render_period(s,weekly=False,played=True):
         out+=field("Biggest Climb in Standings",move_text(s))
     return out
 
-def render_results(games):
+def completed_player_labels(players, logs):
+    """Index actual player appearances by NHL game ID and team."""
+    labels=defaultdict(list)
+    for p in players:
+        for g in logs[p["playerId"]]:
+            labels[(g["gameId"],g["teamAbbrev"])].append(f'{p["name"]} ({int(g["goals"])}-{int(g["assists"])})')
+    return labels
+
+
+def result_player_html(labels, game_id, team):
+    names=sorted(labels.get((game_id,team),[]))
+    if not names: return ""
+    return '<div style="font-size:12px;line-height:1.4;color:#173b55;font-weight:600;padding-top:3px;white-space:normal">'+ "<br>".join(h(n) for n in names)+"</div>"
+
+
+def render_results(games, player_labels=None):
     """Headerless home-score-away scoreboard, centred on the score dash.
 
     Use fixed-width score halves so the dash stays horizontally centred even
@@ -306,6 +321,7 @@ def render_results(games):
     if not games:
         return para("No NHL games played.")
     out = '<table role="presentation" style="width:100%;border-collapse:collapse;color:#000;table-layout:fixed">'
+    player_labels=player_labels or {}
     for index, g in enumerate(games):
         home, away = g["homeTeam"], g["awayTeam"]
         home_score, away_score = home.get("score"), away.get("score")
@@ -331,11 +347,11 @@ def render_results(games):
         out += (
             '<tr>'
             + f'<td style="{cell_style}width:39%;text-align:right;white-space:nowrap">'
-            + h(home["abbrev"]) + logo(home["abbrev"]) + '</td>'
+            + h(home["abbrev"]) + logo(home["abbrev"]) + result_player_html(player_labels,g.get("id"),home["abbrev"]) + '</td>'
             + f'<td style="{cell_style}width:22%;text-align:center;white-space:nowrap">'
             + score + '</td>'
             + f'<td style="{cell_style}width:39%;text-align:left;white-space:nowrap">'
-            + logo(away["abbrev"]) + h(away["abbrev"]) + '</td>'
+            + logo(away["abbrev"]) + h(away["abbrev"]) + result_player_html(player_labels,g.get("id"),away["abbrev"]) + '</td>'
             + '</tr>'
         )
     return out + "</table>"
@@ -407,10 +423,17 @@ def build_report(pool,day,format_test=False,personalize=None):
     if day.weekday()==6:
         week=summarize(pool,logs,day-7*DAY,last,draft)
         out+=render_period(week,True,any(p["points"] for p in week["players"]))
+    personal_players=[]
+    if personalize:
+        matches=[c for c in pool["contestants"] if c["name"].casefold()==personalize.casefold()]
+        if len(matches)!=1: raise ValueError("Personalized contestant not uniquely identified")
+        personal_players=matches[0]["players"]
+    labels=completed_player_labels(personal_players,logs)
     out+=section("Around the NHL")
+    if personalize: out+=para("Your players’ game statistics are shown as goals–assists. Only players who appeared are listed.")
     for d in dates(first,last):
         out+=subheading(f"{d:%A}")
-        out+=render_results(slate[d])
+        out+=render_results(slate[d],labels)
     out+=section("Looking Ahead")+para(f"{day:%b %d}–{future:%b %d}")
     upcoming=dates(day,future)
     teams_by_day={d:{g[side]["abbrev"] for g in slate[d] for side in ("homeTeam","awayTeam")} for d in upcoming}
@@ -434,9 +457,7 @@ def build_report(pool,day,format_test=False,personalize=None):
     out+=subheading("Upcoming NHL Games")+para("Pts = season standings points; Rank = NHL league position (1–32); Last 5 = wins–losses–overtime losses.")
     personal_teams=defaultdict(list)
     if personalize:
-        matches=[c for c in pool["contestants"] if c["name"].casefold()==personalize.casefold()]
-        if len(matches)!=1: raise ValueError("Personalized contestant not uniquely identified")
-        for p in matches[0]["players"]:
+        for p in personal_players:
             ident=p["playerId"]; info=board.get(ident,{})
             old=[g for g in logs[ident] if g["gameDate"]<=str(last)]
             team=(info.get("team") if pool["end"]==str(last) else None) or (max(old,key=lambda g:g["gameDate"]).get("teamAbbrev") if old else None) or draft[str(ident)][2]
