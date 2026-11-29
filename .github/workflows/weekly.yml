@@ -18,6 +18,7 @@ on:
         options:
           - test
           - format-test
+          - personalized-preview
           - full
       report_date:
         description: Optional historical report date (YYYY-MM-DD)
@@ -30,7 +31,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   email:
-    if: github.ref == 'refs/heads/main' && (github.event_name != 'push' || contains(github.event.head_commit.message, '[send-nov27]') || contains(github.event.head_commit.message, '[format-preview]'))
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'push' || contains(github.event.head_commit.message, '[send-nov27]') || contains(github.event.head_commit.message, '[format-preview]') || contains(github.event.head_commit.message, '[personal-preview]'))
     runs-on: ubuntu-latest
     timeout-minutes: 40
     environment: live
@@ -81,8 +82,13 @@ jobs:
           WEEKLY_RECIPIENTS: ${{ secrets.WEEKLY_RECIPIENTS }}
           CONTESTANT_NAMES: ${{ secrets.CONTESTANT_NAMES }}
           REPORT_DATE: ${{ inputs.report_date }}
+          PERSONAL_PREVIEW: ${{ contains(github.event.head_commit.message, '[personal-preview]') }}
         run: |
-          if [[ "${{ github.event_name }}" == "push" ]]; then
+          if [[ "$PERSONAL_PREVIEW" == "true" || "${{ inputs.report_mode }}" == "personalized-preview" ]]; then
+            args=(--format-test --personalize Donnie --send)
+            if [[ -n "$REPORT_DATE" ]]; then args+=(--report-date "$REPORT_DATE"); else args+=(--report-date 2026-11-27); fi
+            python3 weekly_report.py --checkpoint "$RUNNER_TEMP/scores.json" "${args[@]}"
+          elif [[ "${{ github.event_name }}" == "push" ]]; then
             python3 weekly_report.py --checkpoint "$RUNNER_TEMP/scores.json" --report-date 2026-11-27 --format-test --send
           elif [[ "${{ inputs.report_mode }}" == "format-test" ]]; then
             args=(--format-test --send)
