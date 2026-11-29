@@ -59,7 +59,9 @@ jobs:
         if: steps.timing.outputs.send != 'false'
       - name: Validate Python syntax
         if: steps.timing.outputs.send != 'false'
-        run: python3 -m py_compile weekly_report.py
+        run: |
+          python3 -m py_compile weekly_report.py
+          python3 -m unittest discover -s tests -p test_weekly_report.py -v
       - name: Restore live scoring checkpoint
         if: steps.timing.outputs.send != 'false'
         env:
