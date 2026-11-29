@@ -445,14 +445,35 @@ def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
     if day.weekday()==6: out+=para("(The Week in Review follows below)")
     night=slate[last]
     goals=sum(g["homeTeam"]["score"]+g["awayTeam"]["score"]-(g.get("gameOutcome",{}).get("lastPeriodType")=="SO") for g in night)
-    intro=f"Last night there {'was' if len(night)==1 else 'were'} {len(night)} {'game' if len(night)==1 else 'games'} played and {goals} {'goal' if goals==1 else 'goals'} scored." if night else "There were no NHL games last night."
-    for (d,g),hits in sorted(zip(past,highlights),key=lambda z:z[0][0],reverse=True):
-        when="last night" if d==last else f"on {d:%A}"
+    intro=f"Last night, {len(night)} NHL {'game was' if len(night)==1 else 'games were'} played, with {goals} {'goal' if goals==1 else 'goals'} scored." if night else "There were no NHL games last night."
+    by_day=defaultdict(list)
+    for (d,g),hits in zip(past,highlights):
+        by_day[d].extend(hits)
+    paragraphs=[]
+    for d in sorted(by_day,reverse=True):
+        hits=by_day[d]
+        if not hits: continue
+        clauses=[]
+        tiers=defaultdict(list)
         for name,goals,pts,team in hits:
             tag=logo(team)+h(name)
-            if goals>=3: intro+=f" {tag} scored a hat trick {h(when)} {stat_text(f'({goals} goals)')}."
-            if pts>=4: intro+=f" {tag} recorded {stat_text(f'{pts} points')} {h(when)}."
-    out+="<p>"+intro+"</p>"+para("Here’s what happened in the pool:")
+            if goals>=3:
+                achievement="scored a hat trick" if goals==3 else "scored "+stat_text(f"{goals} goals")
+                if pts>goals: achievement+=" as part of a "+stat_text(f"{pts}-point performance")
+                clauses.append((pts,tag+" "+achievement))
+            else:
+                tiers[pts].append(tag)
+        for pts,names in tiers.items():
+            names=sorted(names)
+            joined=names[0] if len(names)==1 else ", ".join(names[:-1])+" and "+names[-1]
+            clauses.append((pts,joined+(" each" if len(names)>1 else "")+" recorded "+stat_text(f"{pts} points")))
+        ordered=[s for _,s in sorted(clauses,key=lambda x:-x[0])]
+        sentence="; ".join(ordered)+"."
+        if d==last:
+            intro+=" "+sentence
+        else:
+            paragraphs.append("<p>On "+h(d.strftime("%A"))+", "+sentence+"</p>")
+    out+="<p>"+intro+"</p>"+"".join(paragraphs)+para("Here’s what happened in the pool:")
     # Centre all non-table content following the introduction, retaining
     # table-specific alignment for player names, scores, and numeric cells.
     out+='<div style="text-align:center">'
