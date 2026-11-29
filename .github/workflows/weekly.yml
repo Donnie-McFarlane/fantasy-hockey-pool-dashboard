@@ -1,10 +1,9 @@
 name: Send Batspool report
 on:
-  schedule:
-    # UTC triggers cover both EST and EDT, avoiding timezone-specific scheduler behavior.
-    # The local-time gate sends at 10:00-11:00 Toronto time; IMAP prevents duplicates.
-    - cron: '53 13,14 * * 0,3,5'
-    - cron: '33 15 * * 0,3,5'
+  workflow_run:
+    workflows: [Refresh private DonniesPool dashboard]
+    types: [completed]
+    branches: [main]
   push:
     branches: [main]
     paths: ['.github/workflows/weekly.yml']
@@ -31,29 +30,22 @@ concurrency:
   cancel-in-progress: false
 jobs:
   email:
-    if: github.ref == 'refs/heads/main' && (github.event_name != 'push' || contains(github.event.head_commit.message, '[send-nov27]') || contains(github.event.head_commit.message, '[format-preview]') || contains(github.event.head_commit.message, '[personal-preview]'))
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') || (github.event_name == 'push' && contains(github.event.head_commit.message, '[prepare-today]')))
     runs-on: ubuntu-latest
     timeout-minutes: 40
     environment: live
     steps:
-      - name: Hold until 10 a.m. Toronto or skip out-of-window runs
+      - name: Check report day
         id: timing
-        if: github.event_name == 'schedule'
         run: |
           python3 - <<'PY'
           import datetime as dt
           import os
-          import time
           from zoneinfo import ZoneInfo
           now = dt.datetime.now(ZoneInfo("America/Toronto"))
-          target = now.replace(hour=10, minute=0, second=0, microsecond=0)
-          eligible = now.weekday() in (2, 4, 6) and target - dt.timedelta(minutes=10) <= now < target + dt.timedelta(hours=1)
+          eligible = now.weekday() in (2, 4, 6)
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
               output.write("send=" + str(eligible).lower() + "\n")
-          if eligible:
-              time.sleep(max(0, (target - now).total_seconds()))
-          else:
-              print("Outside delivery window; skipping without sending")
           PY
       - uses: actions/checkout@v4
         if: steps.timing.outputs.send != 'false'
@@ -86,22 +78,12 @@ jobs:
           REPORT_DATE: ${{ inputs.report_date }}
           PERSONAL_PREVIEW: ${{ contains(github.event.head_commit.message, '[personal-preview]') }}
         run: |
-          if [[ "$PERSONAL_PREVIEW" == "true" || "${{ inputs.report_mode }}" == "personalized-preview" ]]; then
-            args=(--format-test --personalize Donnie --send)
-            if [[ -n "$REPORT_DATE" ]]; then args+=(--report-date "$REPORT_DATE"); else args+=(--report-date 2026-11-27); fi
-            python3 weekly_report.py --checkpoint "$RUNNER_TEMP/scores.json" "${args[@]}"
-          elif [[ "${{ github.event_name }}" == "push" ]]; then
-            python3 weekly_report.py --checkpoint "$RUNNER_TEMP/scores.json" --report-date 2026-11-27 --format-test --send
-          elif [[ "${{ inputs.report_mode }}" == "format-test" ]]; then
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" && "${{ inputs.report_mode }}" != "full" ]]; then
             args=(--format-test --send)
             if [[ -n "$REPORT_DATE" ]]; then args+=(--report-date "$REPORT_DATE"); fi
             python3 weekly_report.py --checkpoint "$RUNNER_TEMP/scores.json" "${args[@]}"
-          elif [[ -n "$REPORT_DATE" ]]; then
-            python3 weekly_report.py --checkpoint "$RUNNER_TEMP/scores.json" --report-date "$REPORT_DATE" --send
-          elif [[ "${{ github.event_name }}" == 'workflow_dispatch' && "${{ inputs.report_mode }}" == 'test' ]]; then
-            python3 weekly_report.py --checkpoint "$RUNNER_TEMP/scores.json" --test --send
           else
-            python3 weekly_report.py --checkpoint "$RUNNER_TEMP/scores.json" --send
+            python3 weekly_report.py --checkpoint "$RUNNER_TEMP/scores.json" --draft
           fi
       - name: Remove local decrypted scoring state
         if: always()
