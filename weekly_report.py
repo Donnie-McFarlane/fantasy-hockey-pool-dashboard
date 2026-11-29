@@ -425,6 +425,81 @@ def team_stats(day, teams):
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
         return dict(ex.map(one,sorted(teams)))
 
+def team_highlights(past):
+    """Use only completed regular-season games strictly before each game date."""
+    teams={g[side]["abbrev"] for _,g in past for side in ("homeTeam","awayTeam")}
+    def history(team):
+        try:
+            games=fetch(API+f"club-schedule-season/{team}/{SEASON}")["games"]
+            rows=[]
+            for g in games:
+                if g["gameType"]!=2 or g["gameState"] not in ("OFF","FINAL"): continue
+                a,b=g["awayTeam"],g["homeTeam"]
+                own,opp=(a,b) if a["abbrev"]==team else (b,a)
+                won=own["score"]>opp["score"]
+                period=g.get("gameOutcome",{}).get("lastPeriodType")
+                if own["score"]==opp["score"] or period not in ("REG","OT","SO"): raise ValueError
+                rows.append((g["gameDate"],won,2 if won else int(period in ("OT","SO"))))
+            return team,sorted(rows)
+        except (KeyError,TypeError,ValueError,RuntimeError,OSError):
+            return team,None
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
+        histories=dict(ex.map(history,sorted(teams)))
+    def prior(team,d):
+        rows=histories.get(team)
+        if rows is None: return None,None
+        rows=[r for r in rows if r[0]<str(d)]
+        streak=0
+        if rows:
+            for r in reversed(rows):
+                if r[1]!=rows[-1][1]: break
+                streak+=1
+            if not rows[-1][1]: streak=-streak
+        return sum(r[2] for r in rows),streak
+    events=defaultdict(list)
+    for d,g in past:
+        a,b=g["awayTeam"],g["homeTeam"]
+        w,l=(a,b) if a["score"]>b["score"] else (b,a)
+        wt,lt=w["abbrev"],l["abbrev"]
+        wp,ws=prior(wt,d); lp,ls=prior(lt,d)
+        flags=[]
+        if w["score"]-l["score"]>=5: flags.append("blowout")
+        if wp is not None and lp is not None and lp>0 and 10*wp<7*lp: flags.append("upset")
+        if ws is not None and ws<=-5: flags.append("losing")
+        if ls is not None and ls>=5: flags.append("winning")
+        if flags: events[d].append((wt,lt,w["score"],l["score"],wp,lp,ws,ls,tuple(flags),g["id"]))
+    return events
+
+def render_team_highlights(events):
+    groups=defaultdict(list)
+    for event in events: groups[event[8]].append(event)
+    sentences=[]
+    def join(items):
+        return items[0] if len(items)==1 else ", ".join(items[:-1])+" and "+items[-1]
+    for flags,rows in groups.items():
+        if flags==("blowout",):
+            if len(rows)>1:
+                sentences.append("Lopsided victories included "+join([f"{w} over {l} ({a}–{b})" for w,l,a,b,*_ in rows])+".")
+            else:
+                w,l,a,b,*_=rows[0]
+                verb=("routed","overwhelmed","cruised past","defeated")[rows[0][-1]%4]
+                sentences.append(f"{w} {verb} {l} {a}–{b}.")
+        elif flags==("upset",):
+            sentences.append(("Upset wins included " if len(rows)>1 else "An upset: ")+join([f"{w} ({wp} pts) over {l} ({lp} pts), {a}–{b}" for w,l,a,b,wp,lp,*_ in rows])+".")
+        elif flags==("losing",):
+            sentences.append(join([f"{w} ended a {abs(ws)}-game losing streak against {l} ({a}–{b})" for w,l,a,b,wp,lp,ws,*_ in rows])+".")
+        elif flags==("winning",):
+            sentences.append(join([f"{w} ended {l}'s {ls}-game winning streak ({a}–{b})" for w,l,a,b,wp,lp,ws,ls,*_ in rows])+".")
+        else:
+            for w,l,a,b,wp,lp,ws,ls,flags,_ in rows:
+                details=[]
+                if "blowout" in flags: details.append("a lopsided win")
+                if "upset" in flags: details.append(f"an upset ({wp} vs. {lp} pregame points)")
+                if "losing" in flags: details.append(f"ending its {abs(ws)}-game losing streak")
+                if "winning" in flags: details.append(f"ending {l}'s {ls}-game winning streak")
+                sentences.append(f"{w} defeated {l} {a}–{b}: "+join(details)+".")
+    return " ".join(sentences)
+
 def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
     first,last,future=windows(day)
     if pool["end"]<str(last): raise ValueError("Stale checkpoint")
@@ -446,6 +521,7 @@ def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
     by_day=defaultdict(list)
     for (d,g),hits in zip(past,highlights):
         by_day[d].extend(hits)
+    team_events=team_highlights(past)
     paragraphs=[]
     for d in reversed(dates(first,last)):
         games=slate[d]
@@ -481,6 +557,7 @@ def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
         ordered=[s for _,s in sorted(clauses,key=lambda x:-x[0])]
         if ordered: intro+=" "+"; ".join(ordered)+"."
         paragraphs.append("<p>"+intro+"</p>")
+        if team_events[d]: paragraphs.append(para(render_team_highlights(team_events[d])))
     out+="".join(paragraphs)+para("Here’s what happened in the pool:")
     # Centre all non-table content following the introduction, retaining
     # table-specific alignment for player names, scores, and numeric cells.
