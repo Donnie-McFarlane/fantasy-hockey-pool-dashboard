@@ -279,20 +279,38 @@ def leaders(values, positive=False):
 def move_text(s, all_moves=False):
     moves=s["moves"]
     selected=[n for n,v in moves.items() if v!=0 and (all_moves or v==max(moves.values())>0)]
-    return "; ".join(f"{n}: {s['rb'][n]} → {s['ra'][n]} ({moves[n]:+d})" for n in sorted(selected,key=lambda n:(-moves[n],n))) or "N/A"
+    groups=defaultdict(list)
+    for n in sorted(selected,key=lambda n:(-moves[n],n)):
+        groups[moves[n]].append(f"{n} ({ordinal(s['rb'][n])} to {ordinal(s['ra'][n])})")
+    lines=[]
+    for change,names in groups.items():
+        joined=names[0] if len(names)==1 else ", ".join(names[:-1])+" and "+names[-1]
+        lines.append(f"{joined} {'climbed' if change>0 else 'fell'} {abs(change)} {'spot' if abs(change)==1 else 'spots'}.")
+    return " ".join(lines) or "N/A"
+
+def performance_html(rows, by_name=None):
+    if not rows: return para("N/A")
+    groups=defaultdict(list)
+    for x in rows: groups[str(x[-1])].append(x)
+    out=[]
+    for day,items in sorted(groups.items(),reverse=True):
+        label=dt.date.fromisoformat(day).strftime("%A, %b %d").replace(" 0"," ")
+        parts=[]
+        for x in sorted(items,key=lambda x:(-x[0],x[1])):
+            name=(logo(by_name.get(x[1])) if by_name is not None else "")+h(x[1])
+            parts.append(name+stat_text(f" — {x[0]} {'pt' if x[0]==1 else 'pts'}"))
+        out.append("<p><strong>"+h(label)+"</strong><br>"+"<br>".join(parts)+"</p>")
+    return "".join(out)
 
 def peak(rows):
     if not rows or max(x[0] for x in rows)<=0: return "N/A"
     best=max(x[0] for x in rows)
-    return "; ".join(f"{x[1]} — {x[0]} pts ({x[-1]})" for x in sorted(rows) if x[0]==best)
+    return "; ".join(f"{x[1]} — {x[0]} pts ({dt.date.fromisoformat(str(x[-1])):%a, %b %d})" for x in sorted(rows) if x[0]==best)
 
 def peak_players_html(rows, by_name):
-    if not rows or max(x[0] for x in rows)<=0:
-        return para("N/A")
+    if not rows or max(x[0] for x in rows)<=0: return para("N/A")
     best=max(x[0] for x in rows)
-    items=[logo(by_name.get(x[1]))+h(x[1])+stat_text(f" — {x[0]} pts ({x[-1]})")
-           for x in sorted(rows) if x[0]==best]
-    return "<p>"+"; ".join(items)+"</p>"
+    return performance_html([x for x in rows if x[0]==best],by_name)
 
 def render_period(s,weekly=False,played=True):
     out=section("Week in Review" if weekly else f"{s['first']:%A}–{s['last']:%A} Review")+para(f"{s['first']:%b %d}–{s['last']:%b %d}")
@@ -314,7 +332,8 @@ def render_period(s,weekly=False,played=True):
     if weekly:
         # Both highlights use player logo information from the reporting roster.
         out+=subheading("Most Points by a Player in One Day")+peak_players_html(s["pd"],by_name)
-        out+=field("Most Points by a Contestant in One Day",peak([(v,n,d) for (n,d),v in s["cd"].items()]))
+        rows=[(v,n,d) for (n,d),v in s["cd"].items() if v>0]
+        out+=subheading("Most Points by a Contestant in One Day")+performance_html([x for x in rows if x[0]==max(y[0] for y in rows)])
         pace=s["pace"]
         out+=field("Best Jump in Scoring Pace this Week"," & ".join(sorted(n for n,v in pace.items() if v==max(pace.values()))) if pace and max(pace.values())>0 else "N/A")
         out+=field("Biggest Standings Changes this Week",move_text(s,True))
@@ -322,8 +341,7 @@ def render_period(s,weekly=False,played=True):
     else:
         hits=[x for x in s["pd"] if x[0]>=4]
         if hits:
-            parts=[h(x[3])+": "+logo(by_name.get(x[1]))+h(x[1])+stat_text(f" — {x[0]} pts") for x in sorted(hits,key=lambda x:(x[3],-x[0],x[1]))]
-            out+=subheading("4+ Point Performances")+"<p>"+"; ".join(parts)+"</p>"
+            out+=subheading("4+ Point Performances")+performance_html(hits,by_name)
         out+=field("Biggest Climb in Standings",move_text(s))
     return out
 
