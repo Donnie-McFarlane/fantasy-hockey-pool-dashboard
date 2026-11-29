@@ -232,6 +232,16 @@ class DisplayRules(unittest.TestCase):
         self.assertNotIn("#f1a1a6",markup)
         self.assertIn('background:#ffffff',markup)
 
+    def test_upcoming_column_alignment(self):
+        out=wr.table(["Matchup","Pts","Rank","Last 5"],[["TOR",21,"27th","1-3-1"]])
+        self.assertIn('text-align:left;color:#29475c;font-size:12px;font-weight:700">Matchup',out)
+        for header in ("Pts","Rank","Last 5"):
+            self.assertIn('text-align:center;color:#29475c;font-size:12px;font-weight:700">'+header,out)
+        self.assertIn('color:#000;text-align:left">TOR',out)
+        self.assertIn('color:#000;text-align:center">21',out)
+        self.assertIn('color:#000;text-align:center">27th',out)
+        self.assertIn('color:#000;text-align:center"><span style="white-space:nowrap">1-3-1',out)
+
     def test_upcoming_header_widths_and_labels(self):
         out=wr.table(["Matchup","Pts","Rank","Last 5"],
                      [[wr.Markup(wr.logo("MTL")+"MTL @"),42,"3rd","3-1-1"]])
