@@ -167,7 +167,7 @@ def logo(team, size=26):
             'style="vertical-align:middle;margin-right:4px" />')
 
 def player_label(name, team):
-    return Markup(logo(team) + stat_text(name + " (" + team + ")"))
+    return Markup(logo(team) + h(name))
 
 def ordinal(value):
     if not isinstance(value, int) or not 1 <= value <= 32:
