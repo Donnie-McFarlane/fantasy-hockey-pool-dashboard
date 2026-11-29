@@ -83,7 +83,10 @@ jobs:
           if [[ "${{ github.event_name }}" == "push" && "${{ contains(github.event.head_commit.message, '[diagnostic-today]') }}" == "true" ]]; then
             python3 weekly_report.py --checkpoint "$RUNNER_TEMP/scores.json" --report-date 2026-11-29 --format-test --diagnostic --send
           elif [[ "${{ github.event_name }}" == "push" && "${{ contains(github.event.head_commit.message, '[format-preview]') }}" == "true" ]]; then
-            if [[ -z "$WEEKLY_SENDER" ]]; then echo '::error::WEEKLY_SENDER missing'; exit 1; fi
+            if [[ -z "$WEEKLY_SENDER" ]]; then
+              export WEEKLY_SENDER="$(python3 -c 'import os; a=[x for x in os.environ["WEEKLY_RECIPIENTS"].replace(","," ").split() if x.split("@")[0].endswith(".donnie")]; assert len(a)==1; print(a[0])')"
+              echo "::add-mask::$WEEKLY_SENDER"
+            fi
             python3 weekly_report.py --checkpoint "$RUNNER_TEMP/scores.json" --report-date 2026-11-29 --format-test --send
           elif [[ "${{ github.event_name }}" == "workflow_dispatch" && "${{ inputs.report_mode }}" != "full" ]]; then
             args=(--format-test --send)
