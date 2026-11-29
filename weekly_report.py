@@ -452,17 +452,28 @@ def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
         hits=by_day[d]
         goals=sum(g["homeTeam"]["score"]+g["awayTeam"]["score"]-(g.get("gameOutcome",{}).get("lastPeriodType")=="SO") for g in games)
         when="Last night" if d==last else f"On {d:%A}"
-        intro=(f"{when}, {len(games)} NHL {'game was' if len(games)==1 else 'games were'} played, with {goals} {'goal' if goals==1 else 'goals'} scored." if games else f"{when}, no NHL games were played.")
+        game_count="one" if len(games)==1 else str(len(games))
+        goal_count="no" if goals==0 else "one" if goals==1 else str(goals)
+        intro=(f"{when}, {game_count} NHL {'game was' if len(games)==1 else 'games were'} played, with {goal_count} {'goal' if goals==1 else 'goals'} scored." if games else f"{when}, no NHL games were played.")
         clauses=[]
         tiers=defaultdict(list)
+        hat_tricks=defaultdict(list)
         for name,goals,pts,team in hits:
             tag=logo(team)+h(name)
-            if goals>=3:
+            if goals==3:
+                hat_tricks[pts].append(tag)
+            elif goals>3:
                 achievement="scored a hat trick" if goals==3 else "scored "+stat_text(f"{goals} goals")
                 if pts>goals: achievement+=" as part of a "+stat_text(f"{pts}-point performance")
                 clauses.append((pts,tag+" "+achievement))
             else:
                 tiers[pts].append(tag)
+        for pts,names in hat_tricks.items():
+            names=sorted(names)
+            joined=names[0] if len(names)==1 else ", ".join(names[:-1])+" and "+names[-1]
+            achievement=(" each" if len(names)>1 else "")+" scored a hat trick"
+            if pts>3: achievement+=" as part of a "+stat_text(f"{pts}-point performance")
+            clauses.append((pts,joined+achievement))
         for pts,names in tiers.items():
             names=sorted(names)
             joined=names[0] if len(names)==1 else ", ".join(names[:-1])+" and "+names[-1]
