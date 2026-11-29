@@ -228,7 +228,8 @@ def scheduled_games_table(headers, rows):
 
 def table(headers, rows, heat=False, compact_header=False):
     out='<table style="border-collapse:collapse;width:100%;color:#000;text-align:left">'
-    if headers == ["Matchup", "Pts", "Rank", "Last 5"]:
+    matchup = headers == ["Matchup", "Pts", "Rank", "Last 5"]
+    if matchup:
         # Make matchup / last-five information comfortably readable on phones.
         out += '<colgroup><col style="width:43%"><col style="width:12%"><col style="width:17%"><col style="width:28%"></colgroup>'
         out = out.replace('color:#000;text-align:left">', 'color:#000;text-align:left;table-layout:fixed">', 1)
@@ -240,8 +241,8 @@ def table(headers, rows, heat=False, compact_header=False):
             for _ in headers) + '</tr>'
     else:
         out += '<tr>' + ''.join(
-            '<th style="padding:7px 5px;background:#e9eff4;text-align:center;color:#29475c;font-size:12px;font-weight:700">'+h(x)+'</th>'
-            for x in headers) + '</tr>'
+            '<th style="padding:7px 5px;background:#e9eff4;text-align:'+("left" if matchup and i==0 else "center")+';color:#29475c;font-size:12px;font-weight:700">'+h(x)+'</th>'
+            for i,x in enumerate(headers)) + '</tr>'
     for i,row in enumerate(rows):
         out += "<tr>"
         for j,v in enumerate(row):
@@ -251,7 +252,8 @@ def table(headers, rows, heat=False, compact_header=False):
                 bg=f"rgb({255-int(min(count,12)*6)},{255-int(min(count,12)*2)},{255-int(min(count,12)*3)})"
                 v=str(count)+(f" ({injured})" if injured else "")
             cell = str(v) if isinstance(v,Markup) else stat_text(v)
-            out+=f'<td style="padding:5px;border-bottom:1px solid #ddd;background:{bg};color:#000">'+cell+'</td>'
+            alignment = (";text-align:center" if j else ";text-align:left") if matchup else ""
+            out+=f'<td style="padding:5px;border-bottom:1px solid #ddd;background:{bg};color:#000{alignment}">'+cell+'</td>'
         out += "</tr>"
     return out+"</table>"
 
@@ -522,7 +524,7 @@ def main():
         while day.weekday() not in SUBJECTS: day-=DAY
     pool=relabel(pool,live_names(pool))
     subject,body=build_report(pool,day,format_test=args.format_test,personalize=args.personalize)
-    if args.personalize: subject+=" — Logo-Only Picks Preview"
+    if args.personalize: subject+=" — Column Alignment Preview"
     if args.test and not args.format_test: subject="[TEST] "+subject
     if args.preview: args.preview.write_text(body,encoding="utf-8")
     if not args.send: return
