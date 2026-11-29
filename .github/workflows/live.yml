@@ -1,9 +1,13 @@
 name: Refresh private DonniesPool dashboard
 on:
   schedule:
-    - cron: '0 3 * * *'
+    - cron: '7 3 * * *'
       timezone: America/Toronto
-    - cron: '15 5 * * *'
+    - cron: '37 3 * * *'
+      timezone: America/Toronto
+    - cron: '17 4 * * *'
+      timezone: America/Toronto
+    - cron: '17 5 * * *'
       timezone: America/Toronto
   workflow_dispatch:
 permissions:
