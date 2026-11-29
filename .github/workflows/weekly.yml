@@ -17,6 +17,7 @@ on:
         type: choice
         options:
           - test
+          - format-test
           - full
       report_date:
         description: Optional historical report date (YYYY-MM-DD)
@@ -29,7 +30,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   email:
-    if: github.ref == 'refs/heads/main' && (github.event_name != 'push' || contains(github.event.head_commit.message, '[send-nov27]'))
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'push' || contains(github.event.head_commit.message, '[send-nov27]') || contains(github.event.head_commit.message, '[format-preview]'))
     runs-on: ubuntu-latest
     timeout-minutes: 40
     environment: live
@@ -82,7 +83,11 @@ jobs:
           REPORT_DATE: ${{ inputs.report_date }}
         run: |
           if [[ "${{ github.event_name }}" == "push" ]]; then
-            python3 weekly_report.py --checkpoint "$RUNNER_TEMP/scores.json" --report-date 2026-11-27 --send
+            python3 weekly_report.py --checkpoint "$RUNNER_TEMP/scores.json" --report-date 2026-11-27 --format-test --send
+          elif [[ "${{ inputs.report_mode }}" == "format-test" ]]; then
+            args=(--format-test --send)
+            if [[ -n "$REPORT_DATE" ]]; then args+=(--report-date "$REPORT_DATE"); fi
+            python3 weekly_report.py --checkpoint "$RUNNER_TEMP/scores.json" "${args[@]}"
           elif [[ -n "$REPORT_DATE" ]]; then
             python3 weekly_report.py --checkpoint "$RUNNER_TEMP/scores.json" --report-date "$REPORT_DATE" --send
           elif [[ "${{ github.event_name }}" == 'workflow_dispatch' && "${{ inputs.report_mode }}" == 'test' ]]; then
