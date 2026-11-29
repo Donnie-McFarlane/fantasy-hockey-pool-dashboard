@@ -129,7 +129,20 @@ def summarize(pool, logs, first, last, draft):
     return locals()
 
 def h(v): return html.escape(str(v))
-def para(s): return "<p>"+h(s)+"</p>"
+def stat_text(value):
+    """Escape text and keep compact statistics intact without binding names."""
+    pattern = r"\([^()\n]+\)\**|(?<![\w])\d+(?:[-–]\d+)+\**(?!\w)|(?<![\w])\d+\*+|(?<!\w)[+-]\d+(?!\w)|(?<!\w)\d+ (?:pts|points|goals)(?!\w)"
+    value = str(value)
+    chunks = []
+    end = 0
+    for m in re.finditer(pattern, value):
+        chunks.append(h(value[end:m.start()]))
+        chunks.append('<span style="white-space:nowrap">'+h(m.group()).replace(" ", "&nbsp;")+'</span>')
+        end = m.end()
+    chunks.append(h(value[end:]))
+    return "".join(chunks)
+
+def para(s): return "<p>"+stat_text(s)+"</p>"
 def section(s):
     return ('<h2 style="font-family:Arial,Helvetica,sans-serif;font-size:18px;'
             'line-height:1.3;font-weight:700;text-align:center;color:#173b55;'
@@ -154,7 +167,7 @@ def logo(team, size=26):
             'style="vertical-align:middle;margin-right:4px" />')
 
 def player_label(name, team):
-    return Markup(logo(team) + h(name) + " (" + h(team) + ")")
+    return Markup(logo(team) + stat_text(name + " (" + team + ")"))
 
 def ordinal(value):
     if not isinstance(value, int) or not 1 <= value <= 32:
@@ -208,7 +221,7 @@ def scheduled_games_table(headers, rows):
                         background = shades[1]
             out += ('<td style="padding:6px 5px;border-bottom:1px solid #ddd;'
                     f'background:{background};color:#000;text-align:'
-                    + ("left" if index == 0 else "center") + '">' + h(value) + "</td>")
+                    + ("left" if index == 0 else "center") + '">' + stat_text(value) + "</td>")
         out += "</tr>"
     return out + "</table>"
 
@@ -237,7 +250,7 @@ def table(headers, rows, heat=False, compact_header=False):
                 count,injured=v
                 bg=f"rgb({255-int(min(count,12)*6)},{255-int(min(count,12)*2)},{255-int(min(count,12)*3)})"
                 v=str(count)+(f" ({injured})" if injured else "")
-            cell = str(v) if isinstance(v,Markup) else h(v)
+            cell = str(v) if isinstance(v,Markup) else stat_text(v)
             out+=f'<td style="padding:5px;border-bottom:1px solid #ddd;background:{bg};color:#000">'+cell+'</td>'
         out += "</tr>"
     return out+"</table>"
@@ -261,7 +274,7 @@ def peak_players_html(rows, by_name):
     if not rows or max(x[0] for x in rows)<=0:
         return para("N/A")
     best=max(x[0] for x in rows)
-    items=[logo(by_name.get(x[1]))+h(x[1])+f" — {x[0]} pts ("+h(x[-1])+")"
+    items=[logo(by_name.get(x[1]))+h(x[1])+stat_text(f" — {x[0]} pts ({x[-1]})")
            for x in sorted(rows) if x[0]==best]
     return "<p>"+"; ".join(items)+"</p>"
 
@@ -293,7 +306,7 @@ def render_period(s,weekly=False,played=True):
     else:
         hits=[x for x in s["pd"] if x[0]>=4]
         if hits:
-            parts=[h(x[3])+": "+logo(by_name.get(x[1]))+h(x[1])+f" — {x[0]} pts" for x in sorted(hits,key=lambda x:(x[3],-x[0],x[1]))]
+            parts=[h(x[3])+": "+logo(by_name.get(x[1]))+h(x[1])+stat_text(f" — {x[0]} pts") for x in sorted(hits,key=lambda x:(x[3],-x[0],x[1]))]
             out+=subheading("4+ Point Performances")+"<p>"+"; ".join(parts)+"</p>"
         out+=field("Biggest Climb in Standings",move_text(s))
     return out
@@ -318,7 +331,7 @@ def completed_player_labels(players, logs):
 def result_player_html(labels, game_id, team):
     names=sorted(labels.get((game_id,team),[]))
     if not names: return ""
-    return '<div style="font-size:12px;line-height:1.4;color:#173b55;font-weight:600;padding-top:3px;white-space:normal">'+ "<br>".join(h(n) for n in names)+"</div>"
+    return '<div style="font-size:12px;line-height:1.4;color:#173b55;font-weight:600;padding-top:3px;white-space:normal">'+ "<br>".join(stat_text(n) for n in names)+"</div>"
 
 
 def render_results(games, player_labels=None):
@@ -421,8 +434,8 @@ def build_report(pool,day,format_test=False,personalize=None):
         when="last night" if d==last else f"on {d:%A}"
         for name,goals,pts,team in hits:
             tag=logo(team)+h(name)
-            if goals>=3: intro+=f" {tag} scored a hat trick {h(when)} ({goals} goals)."
-            if pts>=4: intro+=f" {tag} recorded {pts} points {h(when)}."
+            if goals>=3: intro+=f" {tag} scored a hat trick {h(when)} {stat_text(f'({goals} goals)')}."
+            if pts>=4: intro+=f" {tag} recorded {stat_text(f'{pts} points')} {h(when)}."
     out+="<p>"+intro+"</p>"+para("Here’s what happened in the pool:")
     # Centre all non-table content following the introduction, retaining
     # table-specific alignment for player names, scores, and numeric cells.
@@ -482,7 +495,7 @@ def build_report(pool,day,format_test=False,personalize=None):
                 team=g[side]["abbrev"]
                 text=logo(team)+h(team)+(" @" if side=="awayTeam" else "")
                 if personal_teams.get(team):
-                    text+='<div style="font-size:12px;line-height:1.4;color:#173b55;font-weight:600;padding:3px 0 2px 8px">'+ "<br>".join(h(n) for n in sorted(personal_teams[team]))+"</div>"
+                    text+='<div style="font-size:12px;line-height:1.4;color:#173b55;font-weight:600;padding:3px 0 2px 8px">'+ "<br>".join(stat_text(n) for n in sorted(personal_teams[team]))+"</div>"
                 rows.append((Markup(text),*stats.get(team,("N/A",)*3)))
             out+=table(["Matchup","Pts","Rank","Last 5"],rows,compact_header=not first_matchup)
             first_matchup=False
@@ -509,7 +522,7 @@ def main():
         while day.weekday() not in SUBJECTS: day-=DAY
     pool=relabel(pool,live_names(pool))
     subject,body=build_report(pool,day,format_test=args.format_test,personalize=args.personalize)
-    if args.personalize: subject+=" — Personalized Season Stats Preview"
+    if args.personalize: subject+=" — No-Split Statistics Preview"
     if args.test and not args.format_test: subject="[TEST] "+subject
     if args.preview: args.preview.write_text(body,encoding="utf-8")
     if not args.send: return
