@@ -238,7 +238,7 @@ class DisplayRules(unittest.TestCase):
         for header in ("Pts","Rank","Last 5"):
             self.assertIn('text-align:center;color:#29475c;font-size:15px;font-weight:700">'+header,out)
         self.assertIn('color:#000;text-align:left">TOR',out)
-        self.assertIn('color:#000;text-align:center">21',out)
+        self.assertIn('color:#000;text-align:center"><strong>21</strong>',out)
         self.assertIn('color:#000;text-align:center">27th',out)
         self.assertIn('color:#000;text-align:center"><span style="white-space:nowrap">1-3-1',out)
 
@@ -258,7 +258,7 @@ class DisplayRules(unittest.TestCase):
         self.assertIn('text-align:center',wr.section("Around the NHL"))
         self.assertIn('text-align:center',wr.field("Top Contestant", "A"))
         self.assertIn("font-weight:700",wr.subheading("Top Contestant"))
-        self.assertIn("border-bottom:2px",wr.section("Around the NHL"))
+        self.assertIn("border-top:1px",wr.section("Around the NHL"))
 
     def test_three_discrete_blue_shades(self):
         # Values across day columns share one set of 3 bins.
