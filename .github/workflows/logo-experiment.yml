@@ -1,0 +1,15 @@
+name: Logo trimming experiment
+on:
+  push:
+    branches: [experiment/trim-nhl-logos]
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install pillow cairosvg
+      - run: python scripts/trim_logos.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: logo-preview
+          path: logo-preview/
