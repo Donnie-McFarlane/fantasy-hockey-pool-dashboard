@@ -166,10 +166,10 @@ def field(label,value): return subheading(label)+para(value)
 class Markup(str):
     """Trusted, internally generated HTML for a table cell."""
 
-def logo(team, size=30):
+def logo(team, size=15):
     if not isinstance(team, str) or not re.fullmatch(r"[A-Z]{2,4}", team):
         return ""
-    url = f"https://assets.nhle.com/logos/nhl/svg/{team}_light.svg"
+    url = f"cid:{team}_trimmed.png"
     return (f'<img src="{url}" alt="{h(team)} logo" width="{size}" height="{size}" '
             'style="display:inline-block;vertical-align:middle;margin-left:0;border:0;line-height:0" />')
 
@@ -576,7 +576,7 @@ def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
          '<div style="font-size:15px;color:#587084;margin-top:5px">' + h(SUBJECTS[day.weekday()]) +
          f' &bull; {day:%B %d, %Y}</div></div>') + para(f"Good morning and Happy {day:%A}!")
     if day.weekday()==6: out+=para("(The Week in Review follows below)")
-    out+='<div style="text-align:left;font-size:14px;line-height:22px">'
+    out+='<div style="text-align:left;font-size:15px;line-height:normal">'
     by_day=defaultdict(list)
     for (d,g),hits in zip(past,highlights):
         by_day[d].extend(hits)
@@ -615,8 +615,8 @@ def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
             clauses.append((pts,joined+(" each" if len(names)>1 else "")+" recorded "+stat_text(f"{pts} points")))
         ordered=[s for _,s in sorted(clauses,key=lambda x:-x[0])]
         if ordered: intro+=" "+"; ".join(ordered)+"."
-        paragraphs.append('<p style="margin:0 0 18px;line-height:22px;mso-line-height-rule:exactly">'+intro+"</p>")
-        if team_events[d]: paragraphs.append('<p style="margin:0 0 18px;line-height:22px;mso-line-height-rule:exactly">'+render_team_highlights(team_events[d])+"</p>")
+        paragraphs.append('<p style="margin:0 0 1em;line-height:normal">'+intro+"</p>")
+        if team_events[d]: paragraphs.append('<p style="margin:0 0 1em;line-height:normal">'+render_team_highlights(team_events[d])+"</p>")
     out+="".join(paragraphs)+para("Here’s what happened in the pool:")+"</div>"
     # Centre all non-table content following the introduction, retaining
     # table-specific alignment for player names, scores, and numeric cells.
@@ -752,6 +752,10 @@ def deliver(args,day,subject,body,recipients,mid):
     msg["From"]=SENDER; msg["To"]=", ".join(recipients); msg["Subject"]=subject; msg["Message-ID"]=mid
     msg.set_content("View the HTML report in your email client: "+DASHBOARD)
     msg.add_alternative(body,subtype="html")
+    html_part=msg.get_payload()[-1]
+    for team in sorted(set(re.findall(r"cid:([A-Z]{2,4})_trimmed\.png",body))):
+        data=(Path("logo-preview") / f"{team}.png").read_bytes()
+        html_part.add_related(data,maintype="image",subtype="png",cid=f"<{team}_trimmed.png>",disposition="inline")
     if args.draft:
         if args.test or args.format_test: raise ValueError("Draft mode requires production report")
         with imaplib.IMAP4_SSL("imap.gmail.com",timeout=30) as imap:
