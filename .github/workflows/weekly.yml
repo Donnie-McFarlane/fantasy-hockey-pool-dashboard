@@ -105,3 +105,5 @@ jobs:
 # Retry after updating header assertions.
 
 # Verify refined table alignment by private preview.
+
+# Verify restored logo size and uniform line spacing.
