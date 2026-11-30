@@ -113,3 +113,5 @@ jobs:
 # Verify unified typography in private preview.
 
 # Verify compact line spacing and enlarged logos.
+
+# Retry compact logo preview after updating regression assertion.
