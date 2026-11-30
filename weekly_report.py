@@ -576,7 +576,7 @@ def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
          '<div style="font-size:15px;color:#587084;margin-top:5px">' + h(SUBJECTS[day.weekday()]) +
          f' &bull; {day:%B %d, %Y}</div></div>') + para(f"Good morning and Happy {day:%A}!")
     if day.weekday()==6: out+=para("(The Week in Review follows below)")
-    out+='<div style="text-align:justify;font-size:14px;line-height:22px">'
+    out+='<div style="text-align:left;font-size:14px;line-height:22px">'
     by_day=defaultdict(list)
     for (d,g),hits in zip(past,highlights):
         by_day[d].extend(hits)
