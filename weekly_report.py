@@ -171,10 +171,17 @@ def logo(team, size=30):
         return ""
     url = f"https://assets.nhle.com/logos/nhl/svg/{team}_light.svg"
     return (f'<img src="{url}" alt="{h(team)} logo" width="{size}" height="{size}" '
-            'style="display:inline-block;vertical-align:middle;margin-left:3px;border:0;line-height:0" />')
+            'style="display:inline-block;vertical-align:middle;margin-left:0;border:0;line-height:0" />')
+
+def trailing_logo(name, team):
+    label=h(name)
+    image=logo(team)
+    if not image: return label
+    prefix, sep, last=label.rpartition(" ")
+    return (prefix+sep if sep else "")+'<span style="white-space:nowrap">'+last+image+'</span>'
 
 def player_label(name, team):
-    return Markup(h(name) + logo(team))
+    return Markup(trailing_logo(name, team))
 
 def ordinal(value):
     if not isinstance(value, int) or not 1 <= value <= 32:
@@ -305,7 +312,7 @@ def performance_html(rows, by_name=None):
         label=dt.date.fromisoformat(day).strftime("%A, %b %d").replace(" 0"," ")
         parts=[]
         for x in sorted(items,key=lambda x:(-x[0],x[1])):
-            name=h(x[1])+(logo(by_name.get(x[1])) if by_name is not None else "")
+            name=trailing_logo(x[1],by_name.get(x[1])) if by_name is not None else h(x[1])
             parts.append(name+stat_text(f" — {x[0]} {'pt' if x[0]==1 else 'pts'}"))
         out.append('<p style="margin:0 0 18px;line-height:22px;mso-line-height-rule:exactly"><strong>'+h(label)+"</strong><br>"+"<br>".join(parts)+"</p>")
     return "".join(out)
@@ -412,11 +419,11 @@ def render_results(games, player_labels=None):
         out += (
             '<tr>'
             + f'<td style="{cell_style}width:39%;text-align:right;white-space:nowrap">'
-            + h(home["abbrev"]) + logo(home["abbrev"]) + result_player_html(player_labels,g.get("id"),home["abbrev"]) + '</td>'
+            + trailing_logo(home["abbrev"],home["abbrev"]) + result_player_html(player_labels,g.get("id"),home["abbrev"]) + '</td>'
             + f'<td style="{cell_style}width:22%;text-align:center;white-space:nowrap">'
             + score + '</td>'
             + f'<td style="{cell_style}width:39%;text-align:left;white-space:nowrap">'
-            + h(away["abbrev"]) + logo(away["abbrev"]) + result_player_html(player_labels,g.get("id"),away["abbrev"]) + '</td>'
+            + trailing_logo(away["abbrev"],away["abbrev"]) + result_player_html(player_labels,g.get("id"),away["abbrev"]) + '</td>'
             + '</tr>'
         )
     return out + "</table>"
@@ -537,7 +544,7 @@ def render_team_highlights(events):
     prose=" ".join(sentences)
     tokens={team for event in events for team in event[:2]}
     pattern=r"\b(?:"+"|".join(re.escape(team) for team in sorted(tokens))+r")\b" if tokens else None
-    if pattern: prose=re.sub(pattern,lambda m: h(m.group())+logo(m.group()),prose)
+    if pattern: prose=re.sub(pattern,lambda m: trailing_logo(m.group(),m.group()),prose)
     # Style score tokens only in text segments, never in image attributes.
     return "".join(part if part.startswith("<") else re.sub(r"\b\d+–\d+(?: \((?:OT|SO)\))?",lambda m: '<span style="font-family:Arial,Helvetica,sans-serif;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;color:#173b55">'+m.group()+"</span>",part) for part in re.split(r"(<[^>]+>)",prose))
 
@@ -577,7 +584,7 @@ def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
         tiers=defaultdict(list)
         hat_tricks=defaultdict(list)
         for name,goals,pts,team in hits:
-            tag=h(name)+logo(team)
+            tag=trailing_logo(name,team)
             if goals==3:
                 hat_tricks[pts].append(tag)
             elif goals>3:
@@ -660,7 +667,7 @@ def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
             rows=[]
             for side in ("awayTeam","homeTeam"):
                 team=g[side]["abbrev"]
-                text=h(team)+logo(team)+(" @" if side=="awayTeam" else "")
+                text=trailing_logo(team,team)+(" @" if side=="awayTeam" else "")
                 if personal_teams.get(team):
                     text+='<div style="font-size:15px;line-height:1.4;color:#173b55;font-weight:600;padding:3px 0 2px 8px">'+ "<br>".join(stat_text(n) for n in sorted(personal_teams[team]))+"</div>"
                 rows.append((Markup(text),*stats.get(team,("N/A",)*3)))
