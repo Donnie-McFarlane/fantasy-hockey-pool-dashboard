@@ -121,3 +121,5 @@ jobs:
 # Verify native inline image centering.
 
 # Preview tighter trailing logo groups.
+
+# Retry after updating label markup assertions.
