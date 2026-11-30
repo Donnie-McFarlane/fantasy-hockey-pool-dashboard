@@ -210,10 +210,10 @@ def scheduled_games_table(headers, rows):
     total_min, total_max = (min(total_values), max(total_values)) if total_values else (0, 0)
     out = '<table style="border-collapse:collapse;width:100%;color:#000;table-layout:fixed">'
     day_count = max(0, len(headers)-2)
-    widths = [34] + ([48/day_count] * day_count if day_count else []) + [18]
+    widths = [30] + ([50/day_count] * day_count if day_count else []) + [20]
     out += "<colgroup>" + "".join(f'<col style="width:{w:.2f}%">' for w in widths) + "</colgroup>"
     out += "<tr>" + "".join(
-        '<th style="padding:6px 3px;white-space:nowrap;word-break:normal;background:#e9eff4;text-align:'+"center"+';color:#29475c;font-size:15px;font-weight:700">'
+        '<th style="padding:6px 2px;white-space:nowrap;word-break:normal;background:#e9eff4;text-align:'+"center"+';color:#29475c;font-size:15px;font-weight:700">'
         + h(x) + "</th>" for i,x in enumerate(headers)) + "</tr>"
     for row in rows:
         out += "<tr>"
@@ -234,7 +234,7 @@ def scheduled_games_table(headers, rows):
                         background = shades[min(2, int(fraction * 3))]
                     else:
                         background = shades[1]
-            out += ('<td style="padding:4px 3px;border-bottom:1px solid #ddd;'
+            out += ('<td style="padding:5px 2px;border-bottom:1px solid #ddd;'
                     f'background:{background};color:#000;text-align:'
                     + "center" + '">' + stat_text(value) + "</td>")
         out += "</tr>"
@@ -244,20 +244,20 @@ def scheduled_games_table(headers, rows):
 def table(headers, rows, heat=False, compact_header=False):
     out='<table style="border-collapse:collapse;width:100%;color:#000;text-align:left">'
     if headers == ["Contestant","Pts"]:
-        out = out.replace("width:100%;", "width:72%;max-width:300px;margin:0 auto;table-layout:fixed;", 1)
-        out += '<colgroup><col style="width:65%"><col style="width:35%"></colgroup>'
+        out = out.replace("width:100%;", "width:66%;max-width:280px;margin:0 auto;table-layout:fixed;", 1)
+        out += '<colgroup><col style="width:60%"><col style="width:40%"></colgroup>'
     matchup = headers == ["Matchup", "Pts", "Rank", "Last 5"]
     text_columns = {i for i,x in enumerate(headers) if x in ("Matchup","Player","Contestant","Name")}
     if headers == ["Contestant","Pts"]: text_columns.clear()
     if headers == ["Rank","Contestant","Pts","Week","+/-","Behind lead","Behind money"]:
         out = out.replace("width:100%;", "width:100%;table-layout:fixed;font-size:15px;", 1)
-        out += '<colgroup>' + "".join(f'<col style="width:{w}%">' for w in (8,26,12,12,10,16,16)) + "</colgroup>"
+        out += '<colgroup>' + "".join(f'<col style="width:{w}%">' for w in (7,29,13,12,11,14,14)) + "</colgroup>"
     elif headers == ["Player","Pts","Round","Contestant"]:
         out = out.replace("width:100%;", "width:100%;table-layout:fixed;", 1)
-        out += '<colgroup>' + "".join(f'<col style="width:{w}%">' for w in (46,12,12,30)) + "</colgroup>"
+        out += '<colgroup>' + "".join(f'<col style="width:{w}%">' for w in (51,12,13,24)) + "</colgroup>"
     if matchup:
         # Make matchup / last-five information comfortably readable on phones.
-        out += '<colgroup><col style="width:43%"><col style="width:12%"><col style="width:17%"><col style="width:28%"></colgroup>'
+        out += '<colgroup><col style="width:36%"><col style="width:15%"><col style="width:19%"><col style="width:30%"></colgroup>'
         out = out.replace('color:#000;text-align:left">', 'color:#000;text-align:left;table-layout:fixed">', 1)
     display_headers = (["#","Name","Pts","Wk","+/−","−1st","−3rd"] if headers == ["Rank","Contestant","Pts","Week","+/-","Behind lead","Behind money"] else ["Player","Pts","Rnd","Name"] if headers == ["Player","Pts","Round","Contestant"] else headers)
     dense=len(headers)>=5
@@ -270,7 +270,7 @@ def table(headers, rows, heat=False, compact_header=False):
             for _ in headers) + '</tr>'
     else:
         out += '<tr>' + ''.join(
-            '<th style="padding:6px 3px;white-space:nowrap;word-break:normal;background:#e9eff4;text-align:'+("left" if i in text_columns else "center")+';color:#29475c;font-size:'+str(header_size)+'px;font-weight:700">'+h(x)+'</th>'
+            '<th style="padding:6px 2px;white-space:nowrap;word-break:normal;background:#e9eff4;text-align:'+("left" if i in text_columns else "center")+';color:#29475c;font-size:'+str(header_size)+'px;font-weight:700">'+h(x)+'</th>'
             for i,x in enumerate(display_headers)) + '</tr>'
     for i,row in enumerate(rows):
         out += "<tr>"
@@ -282,7 +282,7 @@ def table(headers, rows, heat=False, compact_header=False):
                 v=str(count)+(f" ({injured})" if injured else "")
             cell = str(v) if isinstance(v,Markup) else stat_text(v)
             alignment = ";text-align:left" if j in text_columns else ";text-align:center"
-            out+=f'<td style="padding:4px 3px;border-bottom:1px solid #ddd;background:{bg};color:#000{alignment}">'+cell+'</td>'
+            out+=f'<td style="padding:5px 2px;border-bottom:1px solid #ddd;background:{bg};color:#000{alignment}">'+cell+'</td>'
         out += "</tr>"
     return out+"</table>"
 
@@ -408,21 +408,21 @@ def render_results(games, player_labels=None):
         away_text = f"<strong>{away_score}</strong>" if away_score > home_score else str(away_score)
         score = (
             '<div style="white-space:nowrap;text-align:center;color:#000">'
-            '<span style="display:inline-block;width:27px;text-align:right">'
+            '<span style="display:inline-block;width:22px;text-align:right">'
             + home_text
-            + '</span><span style="display:inline-block;width:16px;text-align:center">–</span>'
-            + '<span style="display:inline-block;width:27px;text-align:left">'
+            + '</span><span style="display:inline-block;width:12px;text-align:center">–</span>'
+            + '<span style="display:inline-block;width:22px;text-align:left">'
             + away_text + '</span></div>' + suffix
         )
         background = "#f4f6f8" if index % 2 else "#fff"
-        cell_style = f"padding:5px 5px;vertical-align:middle;border-bottom:1px solid #ddd;background:{background};color:#000;"
+        cell_style = f"padding:5px 2px;vertical-align:middle;border-bottom:1px solid #ddd;background:{background};color:#000;"
         out += (
             '<tr>'
-            + f'<td style="{cell_style}width:39%;text-align:right;white-space:nowrap">'
+            + f'<td style="{cell_style}width:40%;text-align:right;white-space:nowrap">'
             + trailing_logo(home["abbrev"],home["abbrev"]) + result_player_html(player_labels,g.get("id"),home["abbrev"]) + '</td>'
-            + f'<td style="{cell_style}width:22%;text-align:center;white-space:nowrap">'
+            + f'<td style="{cell_style}width:20%;text-align:center;white-space:nowrap">'
             + score + '</td>'
-            + f'<td style="{cell_style}width:39%;text-align:left;white-space:nowrap">'
+            + f'<td style="{cell_style}width:40%;text-align:left;white-space:nowrap">'
             + trailing_logo(away["abbrev"],away["abbrev"]) + result_player_html(player_labels,g.get("id"),away["abbrev"]) + '</td>'
             + '</tr>'
         )
