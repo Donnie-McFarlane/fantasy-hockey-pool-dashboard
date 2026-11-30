@@ -534,7 +534,12 @@ def render_team_highlights(events):
                 if "winning" in flags: details.append(f"ending {l}'s {ls}-game winning streak")
                 suffix=f" ({period})" if period in ("OT","SO") else ""
                 sentences.append(f"{w} defeated {l} {a}–{b}{suffix}: "+join(details)+".")
-    return " ".join(sentences)
+    prose=" ".join(sentences)
+    tokens={team for event in events for team in event[:2]}
+    pattern=r"\b(?:"+"|".join(re.escape(team) for team in sorted(tokens))+r")\b" if tokens else None
+    if pattern: prose=re.sub(pattern,lambda m: logo(m.group())+h(m.group()),prose)
+    # Style score tokens only in text segments, never in image attributes.
+    return "".join(part if part.startswith("<") else re.sub(r"\b\d+–\d+(?: \((?:OT|SO)\))?",lambda m: '<span style="font-family:Arial,Helvetica,sans-serif;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;color:#173b55">'+m.group()+"</span>",part) for part in re.split(r"(<[^>]+>)",prose))
 
 def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
     first,last,future=windows(day)
@@ -554,6 +559,7 @@ def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
          '<div style="font-size:13px;color:#587084;margin-top:5px">' + h(SUBJECTS[day.weekday()]) +
          f' &bull; {day:%B %d, %Y}</div></div>') + para(f"Good morning and Happy {day:%A}!")
     if day.weekday()==6: out+=para("(The Week in Review follows below)")
+    out+='<div style="text-align:justify;font-size:15px;line-height:30px">'
     by_day=defaultdict(list)
     for (d,g),hits in zip(past,highlights):
         by_day[d].extend(hits)
@@ -593,8 +599,8 @@ def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
         ordered=[s for _,s in sorted(clauses,key=lambda x:-x[0])]
         if ordered: intro+=" "+"; ".join(ordered)+"."
         paragraphs.append('<p style="margin:0 0 20px;line-height:30px;mso-line-height-rule:exactly">'+intro+"</p>")
-        if team_events[d]: paragraphs.append(para(render_team_highlights(team_events[d])))
-    out+="".join(paragraphs)+para("Here’s what happened in the pool:")
+        if team_events[d]: paragraphs.append('<p style="margin:0 0 20px;line-height:30px;mso-line-height-rule:exactly">'+render_team_highlights(team_events[d])+"</p>")
+    out+="".join(paragraphs)+para("Here’s what happened in the pool:")+"</div>"
     # Centre all non-table content following the introduction, retaining
     # table-specific alignment for player names, scores, and numeric cells.
     out+='<div style="text-align:center">'
