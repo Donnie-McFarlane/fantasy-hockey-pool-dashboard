@@ -149,7 +149,7 @@ def stat_text(value):
     chunks.append(h(value[end:]))
     return "".join(chunks)
 
-def para(s): return '<p style="margin:0 0 20px;line-height:30px;mso-line-height-rule:exactly">'+stat_text(s)+"</p>"
+def para(s): return '<p style="margin:0 0 20px;line-height:24px;mso-line-height-rule:exactly">'+stat_text(s)+"</p>"
 def section(s):
     return ('<h2 style="font-family:Arial,Helvetica,sans-serif;font-size:18px;'
             'line-height:1.3;font-weight:700;text-align:center;color:#173b55;'
@@ -166,12 +166,13 @@ def field(label,value): return subheading(label)+para(value)
 class Markup(str):
     """Trusted, internally generated HTML for a table cell."""
 
-def logo(team, size=26):
+def logo(team, size=30):
     if not isinstance(team, str) or not re.fullmatch(r"[A-Z]{2,4}", team):
         return ""
     url = f"https://assets.nhle.com/logos/nhl/svg/{team}_light.svg"
-    return (f'<img src="{url}" alt="{h(team)} logo" width="{size}" height="{size}" '
-            'style="display:inline-block;vertical-align:middle;margin-right:4px;line-height:0" />')
+    return (f'<span style="display:inline-block;width:{size}px;height:18px;line-height:0;vertical-align:middle;overflow:visible;margin-right:4px">'
+            f'<img src="{url}" alt="{h(team)} logo" width="{size}" height="{size}" '
+            'style="display:block;position:relative;top:-6px;border:0" /></span>')
 
 def player_label(name, team):
     return Markup(logo(team) + h(name))
@@ -307,7 +308,7 @@ def performance_html(rows, by_name=None):
         for x in sorted(items,key=lambda x:(-x[0],x[1])):
             name=(logo(by_name.get(x[1])) if by_name is not None else "")+h(x[1])
             parts.append(name+stat_text(f" — {x[0]} {'pt' if x[0]==1 else 'pts'}"))
-        out.append('<p style="margin:0 0 20px;line-height:30px;mso-line-height-rule:exactly"><strong>'+h(label)+"</strong><br>"+"<br>".join(parts)+"</p>")
+        out.append('<p style="margin:0 0 20px;line-height:24px;mso-line-height-rule:exactly"><strong>'+h(label)+"</strong><br>"+"<br>".join(parts)+"</p>")
     return "".join(out)
 
 def peak(rows):
@@ -559,7 +560,7 @@ def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
          '<div style="font-size:15px;color:#587084;margin-top:5px">' + h(SUBJECTS[day.weekday()]) +
          f' &bull; {day:%B %d, %Y}</div></div>') + para(f"Good morning and Happy {day:%A}!")
     if day.weekday()==6: out+=para("(The Week in Review follows below)")
-    out+='<div style="text-align:justify;font-size:15px;line-height:30px">'
+    out+='<div style="text-align:justify;font-size:15px;line-height:24px">'
     by_day=defaultdict(list)
     for (d,g),hits in zip(past,highlights):
         by_day[d].extend(hits)
@@ -598,8 +599,8 @@ def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
             clauses.append((pts,joined+(" each" if len(names)>1 else "")+" recorded "+stat_text(f"{pts} points")))
         ordered=[s for _,s in sorted(clauses,key=lambda x:-x[0])]
         if ordered: intro+=" "+"; ".join(ordered)+"."
-        paragraphs.append('<p style="margin:0 0 20px;line-height:30px;mso-line-height-rule:exactly">'+intro+"</p>")
-        if team_events[d]: paragraphs.append('<p style="margin:0 0 20px;line-height:30px;mso-line-height-rule:exactly">'+render_team_highlights(team_events[d])+"</p>")
+        paragraphs.append('<p style="margin:0 0 20px;line-height:24px;mso-line-height-rule:exactly">'+intro+"</p>")
+        if team_events[d]: paragraphs.append('<p style="margin:0 0 20px;line-height:24px;mso-line-height-rule:exactly">'+render_team_highlights(team_events[d])+"</p>")
     out+="".join(paragraphs)+para("Here’s what happened in the pool:")+"</div>"
     # Centre all non-table content following the introduction, retaining
     # table-specific alignment for player names, scores, and numeric cells.
@@ -668,7 +669,7 @@ def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
             first_matchup=False
     out+=f"<p><a href='{DASHBOARD}'>View the full Batspool2027 dashboard.</a></p>"
     out+="</div>"
-    return SUBJECTS[day.weekday()]+" | Batspool2027", "<html><body style='font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:30px;color:#223140;max-width:660px;margin:auto;padding:12px 12px'>"+out+"</body></html>"
+    return SUBJECTS[day.weekday()]+" | Batspool2027", "<html><body style='font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:24px;color:#223140;max-width:660px;margin:auto;padding:12px 12px'>"+out+"</body></html>"
 
 def main():
     parser=argparse.ArgumentParser()
