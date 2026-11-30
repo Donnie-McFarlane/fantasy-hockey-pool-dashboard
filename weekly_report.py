@@ -157,7 +157,7 @@ def section(s):
             'margin:22px 0 12px">' + h(s) + '</h2>')
 
 def subheading(s):
-    return ('<h3 style="font-family:Arial,Helvetica,sans-serif;font-size:14px;'
+    return ('<h3 style="font-family:Arial,Helvetica,sans-serif;font-size:15px;'
             'font-weight:700;line-height:1.4;text-align:center;color:#274b64;'
             'margin:16px 0 7px">' + h(s) + '</h3>')
 
@@ -206,7 +206,7 @@ def scheduled_games_table(headers, rows):
     widths = [34] + ([48/day_count] * day_count if day_count else []) + [18]
     out += "<colgroup>" + "".join(f'<col style="width:{w:.2f}%">' for w in widths) + "</colgroup>"
     out += "<tr>" + "".join(
-        '<th style="padding:7px 3px;white-space:nowrap;word-break:normal;background:#e9eff4;text-align:'+"center"+';color:#29475c;font-size:12px;font-weight:700">'
+        '<th style="padding:7px 3px;white-space:nowrap;word-break:normal;background:#e9eff4;text-align:'+"center"+';color:#29475c;font-size:15px;font-weight:700">'
         + h(x) + "</th>" for i,x in enumerate(headers)) + "</tr>"
     for row in rows:
         out += "<tr>"
@@ -243,7 +243,7 @@ def table(headers, rows, heat=False, compact_header=False):
     text_columns = {i for i,x in enumerate(headers) if x in ("Matchup","Player","Contestant","Name")}
     if headers == ["Contestant","Pts"]: text_columns.clear()
     if headers == ["Rank","Contestant","Pts","Week","+/-","Behind lead","Behind money"]:
-        out = out.replace("width:100%;", "width:100%;table-layout:fixed;font-size:12px;", 1)
+        out = out.replace("width:100%;", "width:100%;table-layout:fixed;font-size:15px;", 1)
         out += '<colgroup>' + "".join(f'<col style="width:{w}%">' for w in (8,26,12,12,10,16,16)) + "</colgroup>"
     elif headers == ["Player","Pts","Round","Contestant"]:
         out = out.replace("width:100%;", "width:100%;table-layout:fixed;", 1)
@@ -254,7 +254,7 @@ def table(headers, rows, heat=False, compact_header=False):
         out = out.replace('color:#000;text-align:left">', 'color:#000;text-align:left;table-layout:fixed">', 1)
     display_headers = (["#","Name","Pts","Wk","+/−","−1st","−3rd"] if headers == ["Rank","Contestant","Pts","Week","+/-","Behind lead","Behind money"] else ["Player","Pts","Rnd","Name"] if headers == ["Player","Pts","Round","Contestant"] else headers)
     dense=len(headers)>=5
-    header_size=11 if dense else 12
+    header_size=15
     if compact_header:
         # Keep the visual divider between successive matchups without
         # repeating column labels (roughly half the normal header height).
@@ -374,7 +374,7 @@ def completed_player_labels(players, logs):
 def result_player_html(labels, game_id, team):
     names=sorted(labels.get((game_id,team),[]))
     if not names: return ""
-    return '<div style="font-size:12px;line-height:1.4;color:#173b55;font-weight:600;padding-top:3px;white-space:normal">'+ "<br>".join(stat_text(n) for n in names)+"</div>"
+    return '<div style="font-size:15px;line-height:1.4;color:#173b55;font-weight:600;padding-top:3px;white-space:normal">'+ "<br>".join(stat_text(n) for n in names)+"</div>"
 
 
 def render_results(games, player_labels=None):
@@ -394,7 +394,7 @@ def render_results(games, player_labels=None):
                 or home_score < 0 or away_score < 0):
             raise ValueError("Completed NHL game is missing valid scores")
         typ = g.get("gameOutcome", {}).get("lastPeriodType")
-        suffix = (f'<span style="display:block;font-size:11px;line-height:14px;'
+        suffix = (f'<span style="display:block;font-size:15px;line-height:20px;'
                   f'text-align:center;color:#000">{h(typ)}</span>'
                   if typ in ("OT", "SO") else "")
         home_text = f"<strong>{home_score}</strong>" if home_score > away_score else str(home_score)
@@ -555,8 +555,8 @@ def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
         if any(g["gameState"] not in ("OFF","FINAL") for d,g in past): raise ValueError("Incomplete results")
         highlights=list(ex.map(box_highlights,[g for d,g in past]))
     out=('<div style="text-align:center;padding:17px 0 10px;border-bottom:1px solid #d8e2e9">' 
-         '<div style="font-size:23px;font-weight:700;letter-spacing:.4px;color:#173b55">BAT’S POOL 2027</div>'
-         '<div style="font-size:13px;color:#587084;margin-top:5px">' + h(SUBJECTS[day.weekday()]) +
+         '<div style="font-size:24px;font-weight:700;letter-spacing:.4px;color:#173b55">BAT’S POOL 2027</div>'
+         '<div style="font-size:15px;color:#587084;margin-top:5px">' + h(SUBJECTS[day.weekday()]) +
          f' &bull; {day:%B %d, %Y}</div></div>') + para(f"Good morning and Happy {day:%A}!")
     if day.weekday()==6: out+=para("(The Week in Review follows below)")
     out+='<div style="text-align:justify;font-size:15px;line-height:30px">'
@@ -654,7 +654,7 @@ def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
         out+=para("Season stats: (G-A)")
     first_matchup=True
     for d in upcoming:
-        out+=f'<h4 style="font-size:13px;text-align:center;color:#35586f;margin:14px 0 5px">{d:%A}</h4>'
+        out+=f'<h4 style="font-size:15px;text-align:center;color:#35586f;margin:14px 0 5px">{d:%A}</h4>'
         if not slate[d]: out+=para("No NHL games scheduled.")
         for g in slate[d]:
             rows=[]
@@ -662,13 +662,13 @@ def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
                 team=g[side]["abbrev"]
                 text=logo(team)+h(team)+(" @" if side=="awayTeam" else "")
                 if personal_teams.get(team):
-                    text+='<div style="font-size:12px;line-height:1.4;color:#173b55;font-weight:600;padding:3px 0 2px 8px">'+ "<br>".join(stat_text(n) for n in sorted(personal_teams[team]))+"</div>"
+                    text+='<div style="font-size:15px;line-height:1.4;color:#173b55;font-weight:600;padding:3px 0 2px 8px">'+ "<br>".join(stat_text(n) for n in sorted(personal_teams[team]))+"</div>"
                 rows.append((Markup(text),*stats.get(team,("N/A",)*3)))
             out+=table(["Matchup","Pts","Rank","Last 5"],rows,compact_header=not first_matchup)
             first_matchup=False
     out+=f"<p><a href='{DASHBOARD}'>View the full Batspool2027 dashboard.</a></p>"
     out+="</div>"
-    return SUBJECTS[day.weekday()]+" | Batspool2027", "<html><body style='font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:30px;color:#223140;max-width:660px;margin:auto;padding:12px 12px'>"+out+"</body></html>"
+    return SUBJECTS[day.weekday()]+" | Batspool2027", "<html><body style='font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:30px;color:#223140;max-width:660px;margin:auto;padding:12px 12px'>"+out+"</body></html>"
 
 def main():
     parser=argparse.ArgumentParser()
