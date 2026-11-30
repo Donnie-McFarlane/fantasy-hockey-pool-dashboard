@@ -141,7 +141,7 @@ class DisplayRules(unittest.TestCase):
         self.assertIn(">OT</span>", output)
         self.assertIn(">SO</span>", output)
         self.assertIn("MTL_light.svg", output)
-        self.assertIn('width="26" height="26"', output)
+        self.assertIn('width="30" height="30"', output)
         self.assertIn("text-align:right", output)
         self.assertIn("text-align:left", output)
         self.assertIn("text-align:center", output)
