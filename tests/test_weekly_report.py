@@ -81,7 +81,7 @@ class DisplayRules(unittest.TestCase):
         self.assertNotIn(">Matchup<",txt)
         self.assertNotIn(">PTS<",txt)
         self.assertIn("height:7px",txt)
-        self.assertIn("MTL_light.svg",txt)
+        self.assertIn("MTL_trimmed.png",txt)
         self.assertIn("MTL @",txt)
         self.assertIn("color:#000",txt)
 
@@ -114,13 +114,13 @@ class DisplayRules(unittest.TestCase):
               "rb":{"A":1},"ra":{"A":1},"pd":[]}
         txt=wr.render_period(data)
         self.assertIn("Top 3 Picks",txt)
-        self.assertIn("TOR_light.svg",txt)
+        self.assertIn("TOR_trimmed.png",txt)
         self.assertNotIn("D (TOR)",txt)
 
     def test_sunday_player_highlight_has_logo(self):
         data=[(5,"Sample Player","Contestant","2026-11-27")]
         txt=wr.peak_players_html(data,{"Sample Player":"MTL"})
-        self.assertIn("MTL_light.svg",txt)
+        self.assertIn("MTL_trimmed.png",txt)
         self.assertIn('Sample <span style="white-space:nowrap">Player<img',txt)
 
     def test_home_away_scoreboard_is_centered_and_headerless(self):
@@ -140,8 +140,8 @@ class DisplayRules(unittest.TestCase):
         self.assertNotIn("REG", output)
         self.assertIn(">OT</span>", output)
         self.assertIn(">SO</span>", output)
-        self.assertIn("MTL_light.svg", output)
-        self.assertIn('width="30" height="30"', output)
+        self.assertIn("MTL_trimmed.png", output)
+        self.assertIn('width="15" height="15"', output)
         self.assertIn("text-align:right", output)
         self.assertIn("text-align:left", output)
         self.assertIn("text-align:center", output)
@@ -154,8 +154,8 @@ class DisplayRules(unittest.TestCase):
         self.assertNotIn(" (Home)", output)
         self.assertNotIn(" (Away)", output)
         # Home appears before Away, independently of who won.
-        self.assertLess(output.index("MTL_light.svg"),output.index("TOR_light.svg"))
-        self.assertLess(output.index("NYR_light.svg"),output.index("BOS_light.svg"))
+        self.assertLess(output.index("MTL_trimmed.png"),output.index("TOR_trimmed.png"))
+        self.assertLess(output.index("NYR_trimmed.png"),output.index("BOS_trimmed.png"))
 
     def test_tied_zero_score_does_not_invent_winner(self):
         game={"homeTeam":{"abbrev":"NYR","score":0},
@@ -181,8 +181,8 @@ class DisplayRules(unittest.TestCase):
         self.assertIn('Example Two <span style="white-space:nowrap">(1-2)</span>',output)
         self.assertNotIn('Example Two <span style="white-space:nowrap">(0-1)</span>',output)
         self.assertNotIn("Absent",output)
-        self.assertLess(output.index("MTL_light.svg"),output.index('Example One <span style="white-space:nowrap">(0-0)</span>'))
-        self.assertLess(output.index("TOR_light.svg"),output.index('Example Two <span style="white-space:nowrap">(1-2)</span>'))
+        self.assertLess(output.index("MTL_trimmed.png"),output.index('Example One <span style="white-space:nowrap">(0-0)</span>'))
+        self.assertLess(output.index("TOR_trimmed.png"),output.index('Example Two <span style="white-space:nowrap">(1-2)</span>'))
         self.assertNotIn("Example One",wr.render_results([game]))
 
     def test_empty_scoreboard(self):
@@ -296,7 +296,7 @@ class DisplayRules(unittest.TestCase):
 
     def test_logo_only_picks(self):
         label=wr.player_label("Example Player","TOR")
-        self.assertIn("TOR_light.svg",label)
+        self.assertIn("TOR_trimmed.png",label)
         self.assertIn('Example <span style="white-space:nowrap">Player<img',label)
         self.assertNotIn("(TOR)",label)
 
