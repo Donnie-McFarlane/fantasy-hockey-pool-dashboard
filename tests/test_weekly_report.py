@@ -285,11 +285,14 @@ class DisplayRules(unittest.TestCase):
             (["Rank","Contestant","Pts","Week","+/-","Behind lead","Behind money"],[1,"Name",123,12,"+2",0,0]),
         ]:
             output=wr.table(headers,[row])
-            for header in headers:
+            display=(["#","Name","Pts","Wk","+/−","−1st","−3rd"] if len(headers)==7 else ["Player","Pts","Rnd","Name"] if len(headers)==4 else headers)
+            size=11 if len(headers)>=5 else 12
+            for header,label in zip(headers,display):
                 align="left" if header in ("Player","Contestant") else "center"
-                self.assertIn('text-align:'+align+';color:#29475c;font-size:12px;font-weight:700">'+header,output)
+                self.assertIn('text-align:'+align+f';color:#29475c;font-size:{size}px;font-weight:700">'+label,output)
+            self.assertEqual(output.count("white-space:nowrap;word-break:normal"),len(headers))
             self.assertIn('color:#000;text-align:left">Name',output)
-        self.assertIn('text-align:left;color:#29475c;font-size:12px;font-weight:700">Contestant',wr.scheduled_games_table(["Contestant","Sun","Mon","Tue","Total"],[["Name",(1,0),(2,1),(3,0),(6,1)]]))
+        self.assertIn('text-align:left;color:#29475c;font-size:12px;font-weight:700">Name',wr.scheduled_games_table(["Contestant","Sun","Mon","Tue","Total"],[["Name",(1,0),(2,1),(3,0),(6,1)]]))
 
     def test_logo_only_picks(self):
         label=wr.player_label("Example Player","TOR")
