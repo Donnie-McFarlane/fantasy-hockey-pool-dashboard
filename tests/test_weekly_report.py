@@ -234,9 +234,9 @@ class DisplayRules(unittest.TestCase):
 
     def test_upcoming_column_alignment(self):
         out=wr.table(["Matchup","Pts","Rank","Last 5"],[["TOR",21,"27th","1-3-1"]])
-        self.assertIn('text-align:left;color:#29475c;font-size:12px;font-weight:700">Matchup',out)
+        self.assertIn('text-align:left;color:#29475c;font-size:15px;font-weight:700">Matchup',out)
         for header in ("Pts","Rank","Last 5"):
-            self.assertIn('text-align:center;color:#29475c;font-size:12px;font-weight:700">'+header,out)
+            self.assertIn('text-align:center;color:#29475c;font-size:15px;font-weight:700">'+header,out)
         self.assertIn('color:#000;text-align:left">TOR',out)
         self.assertIn('color:#000;text-align:center">21',out)
         self.assertIn('color:#000;text-align:center">27th',out)
@@ -286,13 +286,13 @@ class DisplayRules(unittest.TestCase):
         ]:
             output=wr.table(headers,[row])
             display=(["#","Name","Pts","Wk","+/−","−1st","−3rd"] if len(headers)==7 else ["Player","Pts","Rnd","Name"] if len(headers)==4 else headers)
-            size=11 if len(headers)>=5 else 12
+            size=15
             for header,label in zip(headers,display):
                 align="left" if len(headers)!=2 and header in ("Player","Contestant") else "center"
                 self.assertIn('text-align:'+align+f';color:#29475c;font-size:{size}px;font-weight:700">'+label,output)
             self.assertEqual(output.count("white-space:nowrap;word-break:normal"),len(headers))
             self.assertIn('color:#000;text-align:'+("center" if len(headers)==2 else "left")+'">Name',output)
-        self.assertIn('text-align:center;color:#29475c;font-size:12px;font-weight:700">Name',wr.scheduled_games_table(["Contestant","Sun","Mon","Tue","Total"],[["Name",(1,0),(2,1),(3,0),(6,1)]]))
+        self.assertIn('text-align:center;color:#29475c;font-size:15px;font-weight:700">Name',wr.scheduled_games_table(["Contestant","Sun","Mon","Tue","Total"],[["Name",(1,0),(2,1),(3,0),(6,1)]]))
 
     def test_logo_only_picks(self):
         label=wr.player_label("Example Player","TOR")
