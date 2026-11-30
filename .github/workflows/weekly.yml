@@ -109,3 +109,5 @@ jobs:
 # Verify restored logo size and uniform line spacing.
 
 # Verify justified introduction and team score styling.
+
+# Verify unified typography in private preview.
