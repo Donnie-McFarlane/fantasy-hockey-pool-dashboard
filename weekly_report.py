@@ -566,6 +566,25 @@ def render_team_highlights(events):
     # Style score tokens only in text segments, never in image attributes.
     return "".join(part if part.startswith("<") else re.sub(r"\b\d+–\d+(?: \((?:OT|SO)\))?",lambda m: '<span style="font-family:Arial,Helvetica,sans-serif;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;color:#173b55">'+m.group()+"</span>",part) for part in re.split(r"(<[^>]+>)",prose))
 
+def scoring_paces(games,last):
+    opener=dt.date(2026,9,29)
+    elapsed=(last-opener).days+1
+    windows=[("Last 7 days",last-6*DAY,7),("Last 4 weeks",last-27*DAY,28),("Last 10 weeks",last-69*DAY,70)]
+    for label,start in (("Since Christmas",dt.date(2026,12,26)),("Since All-Stars",dt.date(2027,2,8))):
+        if last>=start:
+            windows.append((label,start,(last-start).days+1))
+    rows=[]
+    for label,start,length in windows:
+        if elapsed*2<3*length: continue
+        recent=[g for g in games if str(start)<=g["gameDate"]<=str(last)]
+        prior=[g for g in games if str(opener)<=g["gameDate"]<str(start)]
+        if not recent or not prior: continue
+        baseline=sum(g["points"] for g in prior)/len(prior)
+        if not baseline: continue
+        pace=sum(g["points"] for g in recent)/len(recent)
+        rows.append((label,f"{100*(pace/baseline-1):+.1f}%"))
+    return rows
+
 def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
     first,last,future=windows(day)
     if pool["end"]<str(last): raise ValueError("Stale checkpoint")
@@ -646,13 +665,10 @@ def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
         start=day-7*DAY if day.weekday()==6 else first
         games=[g for p in personal_players for g in logs[p["playerId"]] if str(start)<=g["gameDate"]<=str(last)]
         goals=sum(g.get("goals",0) for g in games); assists=sum(g.get("assists",0) for g in games)
-        before=[g for p in personal_players for g in logs[p["playerId"]] if g["gameDate"]<str(start)]
-        previous=sum(g.get("points",0) for g in before)/len(before) if before else 0
-        current=sum(g.get("points",0) for g in before+games)/len(before+games) if before+games else 0
-        pace=f"{(current/previous-1)*100:+.1f}%" if previous else "N/A"
+        pace_rows=scoring_paces([g for p in personal_players for g in logs[p["playerId"]]],last)
         board_now={p["id"]:p for p in pool.get("playerBoard",{}).get("rows",[])}
         injuries=str(sum(bool(board_now.get(p["playerId"],{}).get("injury")) for p in personal_players)) if pool["end"]==str(last) else "N/A"
-        out+=section("Your Players")+table(["Points","Goals","Assists"],[[Markup(f"<strong>{goals+assists}</strong>"),goals,assists]])+para(f"Season points per player-game change: {pace}")+para(f"Injured players: {injuries} of {len(personal_players)}")
+        out+=section("Your Players")+table(["Points","Goals","Assists"],[[Markup(f"<strong>{goals+assists}</strong>"),goals,assists]])+ (subheading("Scoring Pace vs Earlier Season")+table(["Interval","Change"],pace_rows)+note("Points per player-game vs preceding season.") if pace_rows else "")+para(f"Injured players: {injuries} of {len(personal_players)}")
     labels=completed_player_labels(personal_players,logs)
     out+=section("Around the NHL")
     if personalize: out+=note("Game stats: (G-A)")
