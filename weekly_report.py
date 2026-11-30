@@ -170,7 +170,7 @@ def logo(team, size=15):
     if not isinstance(team, str) or not re.fullmatch(r"[A-Z]{2,4}", team):
         return ""
     url = f"cid:{team}_trimmed.png"
-    return (f'<img src="{url}" alt="{h(team)} logo" width="{size}" height="{size}" '
+    return (f'<img src="{url}" alt="{h(team)} logo" width="{size}" height="{size}" align="absmiddle" '
             'style="display:inline-block;vertical-align:middle;margin-left:0;border:0;line-height:0" />')
 
 def trailing_logo(name, team):
@@ -178,7 +178,7 @@ def trailing_logo(name, team):
     image=logo(team)
     if not image: return label
     prefix, sep, last=label.rpartition(" ")
-    return (prefix+sep if sep else "")+'<span style="white-space:nowrap">'+last+image+'</span>'
+    return (prefix+sep if sep else "")+'<span style="white-space:nowrap">'+last+"&nbsp;"+image+'</span>'
 
 def player_label(name, team):
     return Markup(trailing_logo(name, team))
