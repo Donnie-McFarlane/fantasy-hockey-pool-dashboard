@@ -115,3 +115,5 @@ jobs:
 # Verify compact line spacing and enlarged logos.
 
 # Retry compact logo preview after updating regression assertion.
+
+# Preview compact spacing and trailing logos.
