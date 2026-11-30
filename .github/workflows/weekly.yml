@@ -101,3 +101,5 @@ jobs:
           if [[ -f "$RUNNER_TEMP/scores.json" ]]; then shred -u "$RUNNER_TEMP/scores.json" || true; fi
 
 # Sender-only mobile layout verification.
+
+# Retry after updating header assertions.
