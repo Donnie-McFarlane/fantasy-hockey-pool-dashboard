@@ -149,7 +149,7 @@ def stat_text(value):
     chunks.append(h(value[end:]))
     return "".join(chunks)
 
-def para(s): return '<p style="margin:0 0 20px;line-height:24px;mso-line-height-rule:exactly">'+stat_text(s)+"</p>"
+def para(s): return '<p style="margin:0 0 18px;line-height:22px;mso-line-height-rule:exactly">'+stat_text(s)+"</p>"
 def section(s):
     return ('<h2 style="font-family:Arial,Helvetica,sans-serif;font-size:18px;'
             'line-height:1.3;font-weight:700;text-align:center;color:#173b55;'
@@ -170,12 +170,12 @@ def logo(team, size=30):
     if not isinstance(team, str) or not re.fullmatch(r"[A-Z]{2,4}", team):
         return ""
     url = f"https://assets.nhle.com/logos/nhl/svg/{team}_light.svg"
-    return (f'<span style="display:inline-block;width:{size}px;height:24px;line-height:0;vertical-align:middle;overflow:visible;margin-right:4px">'
+    return (f'<span style="display:inline-block;width:{size}px;height:24px;line-height:0;vertical-align:middle;overflow:visible;margin-left:4px">'
             f'<img src="{url}" alt="{h(team)} logo" width="{size}" height="{size}" '
             'style="display:block;margin-top:-3px;margin-bottom:-3px;border:0" /></span>')
 
 def player_label(name, team):
-    return Markup(logo(team) + h(name))
+    return Markup(h(name) + logo(team))
 
 def ordinal(value):
     if not isinstance(value, int) or not 1 <= value <= 32:
@@ -207,7 +207,7 @@ def scheduled_games_table(headers, rows):
     widths = [34] + ([48/day_count] * day_count if day_count else []) + [18]
     out += "<colgroup>" + "".join(f'<col style="width:{w:.2f}%">' for w in widths) + "</colgroup>"
     out += "<tr>" + "".join(
-        '<th style="padding:7px 3px;white-space:nowrap;word-break:normal;background:#e9eff4;text-align:'+"center"+';color:#29475c;font-size:15px;font-weight:700">'
+        '<th style="padding:6px 3px;white-space:nowrap;word-break:normal;background:#e9eff4;text-align:'+"center"+';color:#29475c;font-size:15px;font-weight:700">'
         + h(x) + "</th>" for i,x in enumerate(headers)) + "</tr>"
     for row in rows:
         out += "<tr>"
@@ -228,7 +228,7 @@ def scheduled_games_table(headers, rows):
                         background = shades[min(2, int(fraction * 3))]
                     else:
                         background = shades[1]
-            out += ('<td style="padding:6px 3px;border-bottom:1px solid #ddd;'
+            out += ('<td style="padding:4px 3px;border-bottom:1px solid #ddd;'
                     f'background:{background};color:#000;text-align:'
                     + "center" + '">' + stat_text(value) + "</td>")
         out += "</tr>"
@@ -264,7 +264,7 @@ def table(headers, rows, heat=False, compact_header=False):
             for _ in headers) + '</tr>'
     else:
         out += '<tr>' + ''.join(
-            '<th style="padding:7px 3px;white-space:nowrap;word-break:normal;background:#e9eff4;text-align:'+("left" if i in text_columns else "center")+';color:#29475c;font-size:'+str(header_size)+'px;font-weight:700">'+h(x)+'</th>'
+            '<th style="padding:6px 3px;white-space:nowrap;word-break:normal;background:#e9eff4;text-align:'+("left" if i in text_columns else "center")+';color:#29475c;font-size:'+str(header_size)+'px;font-weight:700">'+h(x)+'</th>'
             for i,x in enumerate(display_headers)) + '</tr>'
     for i,row in enumerate(rows):
         out += "<tr>"
@@ -276,7 +276,7 @@ def table(headers, rows, heat=False, compact_header=False):
                 v=str(count)+(f" ({injured})" if injured else "")
             cell = str(v) if isinstance(v,Markup) else stat_text(v)
             alignment = ";text-align:left" if j in text_columns else ";text-align:center"
-            out+=f'<td style="padding:5px 3px;border-bottom:1px solid #ddd;background:{bg};color:#000{alignment}">'+cell+'</td>'
+            out+=f'<td style="padding:4px 3px;border-bottom:1px solid #ddd;background:{bg};color:#000{alignment}">'+cell+'</td>'
         out += "</tr>"
     return out+"</table>"
 
@@ -306,9 +306,9 @@ def performance_html(rows, by_name=None):
         label=dt.date.fromisoformat(day).strftime("%A, %b %d").replace(" 0"," ")
         parts=[]
         for x in sorted(items,key=lambda x:(-x[0],x[1])):
-            name=(logo(by_name.get(x[1])) if by_name is not None else "")+h(x[1])
+            name=h(x[1])+(logo(by_name.get(x[1])) if by_name is not None else "")
             parts.append(name+stat_text(f" — {x[0]} {'pt' if x[0]==1 else 'pts'}"))
-        out.append('<p style="margin:0 0 20px;line-height:24px;mso-line-height-rule:exactly"><strong>'+h(label)+"</strong><br>"+"<br>".join(parts)+"</p>")
+        out.append('<p style="margin:0 0 18px;line-height:22px;mso-line-height-rule:exactly"><strong>'+h(label)+"</strong><br>"+"<br>".join(parts)+"</p>")
     return "".join(out)
 
 def peak(rows):
@@ -409,7 +409,7 @@ def render_results(games, player_labels=None):
             + away_text + '</span></div>' + suffix
         )
         background = "#f4f6f8" if index % 2 else "#fff"
-        cell_style = f"padding:6px 5px;vertical-align:middle;border-bottom:1px solid #ddd;background:{background};color:#000;"
+        cell_style = f"padding:5px 5px;vertical-align:middle;border-bottom:1px solid #ddd;background:{background};color:#000;"
         out += (
             '<tr>'
             + f'<td style="{cell_style}width:39%;text-align:right;white-space:nowrap">'
@@ -417,7 +417,7 @@ def render_results(games, player_labels=None):
             + f'<td style="{cell_style}width:22%;text-align:center;white-space:nowrap">'
             + score + '</td>'
             + f'<td style="{cell_style}width:39%;text-align:left;white-space:nowrap">'
-            + logo(away["abbrev"]) + h(away["abbrev"]) + result_player_html(player_labels,g.get("id"),away["abbrev"]) + '</td>'
+            + h(away["abbrev"]) + logo(away["abbrev"]) + result_player_html(player_labels,g.get("id"),away["abbrev"]) + '</td>'
             + '</tr>'
         )
     return out + "</table>"
@@ -538,7 +538,7 @@ def render_team_highlights(events):
     prose=" ".join(sentences)
     tokens={team for event in events for team in event[:2]}
     pattern=r"\b(?:"+"|".join(re.escape(team) for team in sorted(tokens))+r")\b" if tokens else None
-    if pattern: prose=re.sub(pattern,lambda m: logo(m.group())+h(m.group()),prose)
+    if pattern: prose=re.sub(pattern,lambda m: h(m.group())+logo(m.group()),prose)
     # Style score tokens only in text segments, never in image attributes.
     return "".join(part if part.startswith("<") else re.sub(r"\b\d+–\d+(?: \((?:OT|SO)\))?",lambda m: '<span style="font-family:Arial,Helvetica,sans-serif;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;color:#173b55">'+m.group()+"</span>",part) for part in re.split(r"(<[^>]+>)",prose))
 
@@ -560,7 +560,7 @@ def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
          '<div style="font-size:15px;color:#587084;margin-top:5px">' + h(SUBJECTS[day.weekday()]) +
          f' &bull; {day:%B %d, %Y}</div></div>') + para(f"Good morning and Happy {day:%A}!")
     if day.weekday()==6: out+=para("(The Week in Review follows below)")
-    out+='<div style="text-align:justify;font-size:15px;line-height:24px">'
+    out+='<div style="text-align:justify;font-size:14px;line-height:22px">'
     by_day=defaultdict(list)
     for (d,g),hits in zip(past,highlights):
         by_day[d].extend(hits)
@@ -578,7 +578,7 @@ def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
         tiers=defaultdict(list)
         hat_tricks=defaultdict(list)
         for name,goals,pts,team in hits:
-            tag=logo(team)+h(name)
+            tag=h(name)+logo(team)
             if goals==3:
                 hat_tricks[pts].append(tag)
             elif goals>3:
@@ -599,8 +599,8 @@ def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
             clauses.append((pts,joined+(" each" if len(names)>1 else "")+" recorded "+stat_text(f"{pts} points")))
         ordered=[s for _,s in sorted(clauses,key=lambda x:-x[0])]
         if ordered: intro+=" "+"; ".join(ordered)+"."
-        paragraphs.append('<p style="margin:0 0 20px;line-height:24px;mso-line-height-rule:exactly">'+intro+"</p>")
-        if team_events[d]: paragraphs.append('<p style="margin:0 0 20px;line-height:24px;mso-line-height-rule:exactly">'+render_team_highlights(team_events[d])+"</p>")
+        paragraphs.append('<p style="margin:0 0 18px;line-height:22px;mso-line-height-rule:exactly">'+intro+"</p>")
+        if team_events[d]: paragraphs.append('<p style="margin:0 0 18px;line-height:22px;mso-line-height-rule:exactly">'+render_team_highlights(team_events[d])+"</p>")
     out+="".join(paragraphs)+para("Here’s what happened in the pool:")+"</div>"
     # Centre all non-table content following the introduction, retaining
     # table-specific alignment for player names, scores, and numeric cells.
@@ -661,7 +661,7 @@ def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
             rows=[]
             for side in ("awayTeam","homeTeam"):
                 team=g[side]["abbrev"]
-                text=logo(team)+h(team)+(" @" if side=="awayTeam" else "")
+                text=h(team)+logo(team)+(" @" if side=="awayTeam" else "")
                 if personal_teams.get(team):
                     text+='<div style="font-size:15px;line-height:1.4;color:#173b55;font-weight:600;padding:3px 0 2px 8px">'+ "<br>".join(stat_text(n) for n in sorted(personal_teams[team]))+"</div>"
                 rows.append((Markup(text),*stats.get(team,("N/A",)*3)))
@@ -669,7 +669,7 @@ def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
             first_matchup=False
     out+=f"<p><a href='{DASHBOARD}'>View the full Batspool2027 dashboard.</a></p>"
     out+="</div>"
-    return SUBJECTS[day.weekday()]+" | Batspool2027", "<html><body style='font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:24px;color:#223140;max-width:660px;margin:auto;padding:12px 12px'>"+out+"</body></html>"
+    return SUBJECTS[day.weekday()]+" | Batspool2027", "<html><body style='font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:22px;color:#223140;max-width:660px;margin:auto;padding:12px 12px'>"+out+"</body></html>"
 
 def main():
     parser=argparse.ArgumentParser()
