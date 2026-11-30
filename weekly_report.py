@@ -170,9 +170,9 @@ def logo(team, size=30):
     if not isinstance(team, str) or not re.fullmatch(r"[A-Z]{2,4}", team):
         return ""
     url = f"https://assets.nhle.com/logos/nhl/svg/{team}_light.svg"
-    return (f'<span style="display:inline-block;width:{size}px;height:18px;line-height:0;vertical-align:middle;overflow:visible;margin-right:4px">'
+    return (f'<span style="display:inline-block;width:{size}px;height:24px;line-height:0;vertical-align:middle;overflow:visible;margin-right:4px">'
             f'<img src="{url}" alt="{h(team)} logo" width="{size}" height="{size}" '
-            'style="display:block;position:relative;top:-6px;border:0" /></span>')
+            'style="display:block;margin-top:-3px;margin-bottom:-3px;border:0" /></span>')
 
 def player_label(name, team):
     return Markup(logo(team) + h(name))
