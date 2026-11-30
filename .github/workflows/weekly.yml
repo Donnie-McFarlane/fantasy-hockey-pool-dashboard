@@ -103,3 +103,5 @@ jobs:
 # Sender-only mobile layout verification.
 
 # Retry after updating header assertions.
+
+# Verify refined table alignment by private preview.
