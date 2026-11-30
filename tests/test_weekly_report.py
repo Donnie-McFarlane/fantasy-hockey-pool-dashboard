@@ -121,7 +121,7 @@ class DisplayRules(unittest.TestCase):
         data=[(5,"Sample Player","Contestant","2026-11-27")]
         txt=wr.peak_players_html(data,{"Sample Player":"MTL"})
         self.assertIn("MTL_light.svg",txt)
-        self.assertIn("Sample Player",txt)
+        self.assertIn('Sample <span style="white-space:nowrap">Player<img',txt)
 
     def test_home_away_scoreboard_is_centered_and_headerless(self):
         games=[{"awayTeam":{"abbrev":"TOR","score":2},
@@ -297,7 +297,7 @@ class DisplayRules(unittest.TestCase):
     def test_logo_only_picks(self):
         label=wr.player_label("Example Player","TOR")
         self.assertIn("TOR_light.svg",label)
-        self.assertIn("Example Player",label)
+        self.assertIn('Example <span style="white-space:nowrap">Player<img',label)
         self.assertNotIn("(TOR)",label)
 
     def test_complete_edition_rendering(self):
