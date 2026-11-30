@@ -149,17 +149,17 @@ def stat_text(value):
     chunks.append(h(value[end:]))
     return "".join(chunks)
 
-def para(s): return "<p>"+stat_text(s)+"</p>"
+def para(s): return '<p style="margin:8px 0 12px;line-height:1.45">'+stat_text(s)+"</p>"
 def section(s):
     return ('<h2 style="font-family:Arial,Helvetica,sans-serif;font-size:18px;'
             'line-height:1.3;font-weight:700;text-align:center;color:#173b55;'
-            'border-bottom:2px solid #d8e2e9;padding:22px 0 10px;'
-            'margin:24px 0 14px">' + h(s) + '</h2>')
+            'border-bottom:2px solid #d8e2e9;padding:8px 0 9px;'
+            'margin:22px 0 12px">' + h(s) + '</h2>')
 
 def subheading(s):
     return ('<h3 style="font-family:Arial,Helvetica,sans-serif;font-size:14px;'
             'font-weight:700;line-height:1.4;text-align:center;color:#274b64;'
-            'margin:19px 0 8px">' + h(s) + '</h3>')
+            'margin:16px 0 7px">' + h(s) + '</h3>')
 
 def field(label,value): return subheading(label)+para(value)
 
@@ -236,6 +236,9 @@ def scheduled_games_table(headers, rows):
 
 def table(headers, rows, heat=False, compact_header=False):
     out='<table style="border-collapse:collapse;width:100%;color:#000;text-align:left">'
+    if headers == ["Contestant","Pts"]:
+        out = out.replace("width:100%;", "width:72%;max-width:300px;margin:0 auto;table-layout:fixed;", 1)
+        out += '<colgroup><col style="width:65%"><col style="width:35%"></colgroup>'
     matchup = headers == ["Matchup", "Pts", "Rank", "Last 5"]
     text_columns = {i for i,x in enumerate(headers) if x in ("Matchup","Player","Contestant","Name")}
     if headers == ["Rank","Contestant","Pts","Week","+/-","Behind lead","Behind money"]:
@@ -303,7 +306,7 @@ def performance_html(rows, by_name=None):
         for x in sorted(items,key=lambda x:(-x[0],x[1])):
             name=(logo(by_name.get(x[1])) if by_name is not None else "")+h(x[1])
             parts.append(name+stat_text(f" — {x[0]} {'pt' if x[0]==1 else 'pts'}"))
-        out.append("<p><strong>"+h(label)+"</strong><br>"+"<br>".join(parts)+"</p>")
+        out.append('<p style="margin:8px 0 12px;line-height:1.5"><strong>'+h(label)+"</strong><br>"+"<br>".join(parts)+"</p>")
     return "".join(out)
 
 def peak(rows):
@@ -588,7 +591,7 @@ def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
             clauses.append((pts,joined+(" each" if len(names)>1 else "")+" recorded "+stat_text(f"{pts} points")))
         ordered=[s for _,s in sorted(clauses,key=lambda x:-x[0])]
         if ordered: intro+=" "+"; ".join(ordered)+"."
-        paragraphs.append("<p>"+intro+"</p>")
+        paragraphs.append('<p style="margin:8px 0 12px;line-height:1.45">'+intro+"</p>")
         if team_events[d]: paragraphs.append(para(render_team_highlights(team_events[d])))
     out+="".join(paragraphs)+para("Here’s what happened in the pool:")
     # Centre all non-table content following the introduction, retaining
@@ -658,7 +661,7 @@ def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
             first_matchup=False
     out+=f"<p><a href='{DASHBOARD}'>View the full Batspool2027 dashboard.</a></p>"
     out+="</div>"
-    return SUBJECTS[day.weekday()]+" | Batspool2027", "<html><body style='font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.55;color:#223140;max-width:660px;margin:auto;padding:12px 16px'>"+out+"</body></html>"
+    return SUBJECTS[day.weekday()]+" | Batspool2027", "<html><body style='font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.45;color:#223140;max-width:660px;margin:auto;padding:12px 12px'>"+out+"</body></html>"
 
 def main():
     parser=argparse.ArgumentParser()
