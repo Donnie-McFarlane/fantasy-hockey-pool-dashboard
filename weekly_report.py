@@ -571,11 +571,11 @@ def scoring_paces(games,last):
     elapsed=(last-opener).days+1
     windows=[("Last 7 days",last-6*DAY,7),("Last 4 weeks",last-27*DAY,28),("Last 10 weeks",last-69*DAY,70)]
     for label,start in (("Since Christmas",dt.date(2026,12,26)),("Since All-Stars",dt.date(2027,2,8))):
-        if last>=start:
+        if last>=start+6*DAY:
             windows.append((label,start,(last-start).days+1))
     rows=[]
     for label,start,length in windows:
-        if elapsed*2<3*length: continue
+        if not label.startswith("Since ") and elapsed*2<3*length: continue
         recent=[g for g in games if str(start)<=g["gameDate"]<=str(last)]
         prior=[g for g in games if str(opener)<=g["gameDate"]<str(start)]
         if not recent or not prior: continue
