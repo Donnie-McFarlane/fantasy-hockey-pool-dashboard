@@ -96,7 +96,7 @@ jobs:
               export WEEKLY_SENDER="$(python3 -c 'import os; a=[x for x in os.environ["WEEKLY_RECIPIENTS"].replace(","," ").split() if x.split("@")[0].endswith(".donnie")]; assert len(a)==1; print(a[0])')"
               echo "::add-mask::$WEEKLY_SENDER"
             fi
-            python3 weekly_report.py --checkpoint "$RUNNER_TEMP/scores.json" --report-date 2026-11-29 --format-test --send
+            python3 weekly_report.py --checkpoint "$RUNNER_TEMP/scores.json" --report-date 2026-11-29 --format-test --personalize "$(python3 -c 'import os,json; m=json.loads(os.environ.get("REPORT_RECIPIENT_MAP") or "{}"); print(m.get(os.environ["WEEKLY_SENDER"], "Donnie"))')" --send
           elif [[ "${{ github.event_name }}" == "workflow_dispatch" && "${{ inputs.report_mode }}" != "full" ]]; then
             args=(--format-test --send)
             if [[ -n "$REPORT_DATE" ]]; then args+=(--report-date "$REPORT_DATE"); fi
@@ -142,3 +142,5 @@ jobs:
 # Preview spaced and centered trimmed logos.
 
 # Preview rebalanced tables.
+
+# Preview rolling scoring pace.
