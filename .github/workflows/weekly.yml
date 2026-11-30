@@ -37,13 +37,15 @@ jobs:
     steps:
       - name: Check report day
         id: timing
+        env:
+          PREVIEW: ${{ contains(github.event.head_commit.message, '[format-preview]') }}
         run: |
           python3 - <<'PY'
           import datetime as dt
           import os
           from zoneinfo import ZoneInfo
           now = dt.datetime.now(ZoneInfo("America/Toronto"))
-          eligible = now.weekday() in (2, 4, 6)
+          eligible = now.weekday() in (2, 4, 6) or os.environ.get("PREVIEW") == "true"
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
               output.write("send=" + str(eligible).lower() + "\n")
           PY
@@ -136,3 +138,5 @@ jobs:
 # Preview left aligned introduction.
 
 # Preview spaced and centered trimmed logos.
+
+# Preview rebalanced tables.
