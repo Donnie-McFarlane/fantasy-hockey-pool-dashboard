@@ -29,6 +29,13 @@ SENDER = os.environ.get("WEEKLY_SENDER", "")
 RECIPIENTS = tuple(os.environ.get("WEEKLY_RECIPIENTS", "").replace(",", " ").split())
 DASHBOARD = "https://batspool2027-private.pages.dev/"
 SEASON = "20262027"
+BODY_SIZE = 15
+HEADER_BG = "#dce6ee"
+ROW_BORDER = "#e4e9ed"
+TABLE_WIDTHS = {"standings": (7,29,13,12,11,14,14), "picks": (51,12,13,24), "matchup": (36,15,19,30)}
+
+def note(s):
+    return '<p style="font-size:13px;color:#587084;margin:6px 0 14px;line-height:1.4">'+stat_text(s)+"</p>"
 
 
 
@@ -153,7 +160,7 @@ def para(s): return '<p style="margin:0 0 18px;line-height:22px;mso-line-height-
 def section(s):
     return ('<h2 style="font-family:Arial,Helvetica,sans-serif;font-size:18px;'
             'line-height:1.3;font-weight:700;text-align:center;color:#173b55;'
-            'border-bottom:2px solid #d8e2e9;padding:8px 0 9px;'
+            'border-top:1px solid #d8e2e9;padding:12px 0 6px;'
             'margin:22px 0 12px">' + h(s) + '</h2>')
 
 def subheading(s):
@@ -213,7 +220,7 @@ def scheduled_games_table(headers, rows):
     widths = [30] + ([50/day_count] * day_count if day_count else []) + [20]
     out += "<colgroup>" + "".join(f'<col style="width:{w:.2f}%">' for w in widths) + "</colgroup>"
     out += "<tr>" + "".join(
-        '<th style="padding:6px 2px;white-space:nowrap;word-break:normal;background:#e9eff4;text-align:'+"center"+';color:#29475c;font-size:15px;font-weight:700">'
+        '<th style="padding:6px 2px;white-space:nowrap;word-break:normal;background:'+HEADER_BG+';text-align:'+"center"+';color:#29475c;font-size:15px;font-weight:700">'
         + h(x) + "</th>" for i,x in enumerate(headers)) + "</tr>"
     for row in rows:
         out += "<tr>"
@@ -234,7 +241,7 @@ def scheduled_games_table(headers, rows):
                         background = shades[min(2, int(fraction * 3))]
                     else:
                         background = shades[1]
-            out += ('<td style="padding:5px 2px;border-bottom:1px solid #ddd;'
+            out += ('<td style="padding:5px 2px;border-bottom:1px solid #e4e9ed;'
                     f'background:{background};color:#000;text-align:'
                     + "center" + '">' + stat_text(value) + "</td>")
         out += "</tr>"
@@ -251,10 +258,10 @@ def table(headers, rows, heat=False, compact_header=False):
     if headers == ["Contestant","Pts"]: text_columns.clear()
     if headers == ["Rank","Contestant","Pts","Week","+/-","Behind lead","Behind money"]:
         out = out.replace("width:100%;", "width:100%;table-layout:fixed;font-size:15px;", 1)
-        out += '<colgroup>' + "".join(f'<col style="width:{w}%">' for w in (7,29,13,12,11,14,14)) + "</colgroup>"
+        out += '<colgroup>' + "".join(f'<col style="width:{w}%">' for w in TABLE_WIDTHS["standings"]) + "</colgroup>"
     elif headers == ["Player","Pts","Round","Contestant"]:
         out = out.replace("width:100%;", "width:100%;table-layout:fixed;", 1)
-        out += '<colgroup>' + "".join(f'<col style="width:{w}%">' for w in (51,12,13,24)) + "</colgroup>"
+        out += '<colgroup>' + "".join(f'<col style="width:{w}%">' for w in TABLE_WIDTHS["picks"]) + "</colgroup>"
     if matchup:
         # Make matchup / last-five information comfortably readable on phones.
         out += '<colgroup><col style="width:36%"><col style="width:15%"><col style="width:19%"><col style="width:30%"></colgroup>'
@@ -270,7 +277,7 @@ def table(headers, rows, heat=False, compact_header=False):
             for _ in headers) + '</tr>'
     else:
         out += '<tr>' + ''.join(
-            '<th style="padding:6px 2px;white-space:nowrap;word-break:normal;background:#e9eff4;text-align:'+("left" if i in text_columns else "center")+';color:#29475c;font-size:'+str(header_size)+'px;font-weight:700">'+h(x)+'</th>'
+            '<th style="padding:6px 2px;white-space:nowrap;word-break:normal;background:'+HEADER_BG+';text-align:'+("left" if i in text_columns else "center")+';color:#29475c;font-size:'+str(header_size)+'px;font-weight:700">'+h(x)+'</th>'
             for i,x in enumerate(display_headers)) + '</tr>'
     for i,row in enumerate(rows):
         out += "<tr>"
@@ -281,8 +288,9 @@ def table(headers, rows, heat=False, compact_header=False):
                 bg=f"rgb({255-int(min(count,12)*6)},{255-int(min(count,12)*2)},{255-int(min(count,12)*3)})"
                 v=str(count)+(f" ({injured})" if injured else "")
             cell = str(v) if isinstance(v,Markup) else stat_text(v)
+            if headers[j]=="Pts": cell="<strong>"+cell+"</strong>"
             alignment = ";text-align:left" if j in text_columns else ";text-align:center"
-            out+=f'<td style="padding:5px 2px;border-bottom:1px solid #ddd;background:{bg};color:#000{alignment}">'+cell+'</td>'
+            out+=f'<td style="padding:5px 2px;border-bottom:1px solid #e4e9ed;background:{bg};color:#000{alignment}">'+cell+'</td>'
         out += "</tr>"
     return out+"</table>"
 
@@ -415,7 +423,7 @@ def render_results(games, player_labels=None):
             + away_text + '</span></div>' + suffix
         )
         background = "#f4f6f8" if index % 2 else "#fff"
-        cell_style = f"padding:5px 2px;vertical-align:middle;border-bottom:1px solid #ddd;background:{background};color:#000;"
+        cell_style = f"padding:5px 2px;vertical-align:middle;border-bottom:1px solid #e4e9ed;background:{background};color:#000;"
         out += (
             '<tr>'
             + f'<td style="{cell_style}width:40%;text-align:right;white-space:nowrap">'
@@ -634,9 +642,20 @@ def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
         matches=[c for c in pool["contestants"] if c["name"].casefold()==personalize.casefold()]
         if len(matches)!=1: raise ValueError("Personalized contestant not uniquely identified")
         personal_players=matches[0]["players"]
+    if personal_players:
+        start=day-7*DAY if day.weekday()==6 else first
+        games=[g for p in personal_players for g in logs[p["playerId"]] if str(start)<=g["gameDate"]<=str(last)]
+        goals=sum(g.get("goals",0) for g in games); assists=sum(g.get("assists",0) for g in games)
+        before=[g for p in personal_players for g in logs[p["playerId"]] if g["gameDate"]<str(start)]
+        previous=sum(g.get("points",0) for g in before)/len(before) if before else 0
+        current=sum(g.get("points",0) for g in before+games)/len(before+games) if before+games else 0
+        pace=f"{(current/previous-1)*100:+.1f}%" if previous else "N/A"
+        board_now={p["id"]:p for p in pool.get("playerBoard",{}).get("rows",[])}
+        injuries=str(sum(bool(board_now.get(p["playerId"],{}).get("injury")) for p in personal_players)) if pool["end"]==str(last) else "N/A"
+        out+=section("Your Players")+table(["Points","Goals","Assists"],[[Markup(f"<strong>{goals+assists}</strong>"),goals,assists]])+para(f"Season points per player-game change: {pace}")+para(f"Injured players: {injuries} of {len(personal_players)}")
     labels=completed_player_labels(personal_players,logs)
     out+=section("Around the NHL")
-    if personalize: out+=para("Game stats: (G-A)")
+    if personalize: out+=note("Game stats: (G-A)")
     for d in dates(first,last):
         out+=subheading(f"{d:%A}")
         out+=render_results(slate[d],labels)
@@ -660,7 +679,7 @@ def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
     out+=subheading("Scheduled Player Games")+scheduled_games_table(["Contestant",*[d.strftime("%a") for d in upcoming],"Total"],rows)+para("* indicates an injured player." if format_test or pool["end"]==str(last) else "Historical replay: injury indicators may not reflect the original report date. Scheduled appearances are not guaranteed participation.")
     clubs=set().union(*teams_by_day.values())
     stats=team_stats(last,clubs) if clubs else {}
-    out+=subheading("Upcoming NHL Games")+para("Last 5: W-L-OTL")
+    out+=subheading("Upcoming NHL Games")+note("Last 5: W-L-OTL")
     personal_teams=defaultdict(list)
     if personalize:
         for p in personal_players:
@@ -668,7 +687,7 @@ def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
             old=[g for g in logs[ident] if g["gameDate"]<=str(last)]
             team=(info.get("team") if pool["end"]==str(last) else None) or (max(old,key=lambda g:g["gameDate"]).get("teamAbbrev") if old else None) or draft[str(ident)][2]
             personal_teams[team].append(season_player_label(p["name"],logs[ident],last,bool(info.get("injury")) and (format_test or pool["end"]==str(last))))
-        out+=para("Season stats: (G-A)")
+        out+=note("Season stats: (G-A)")
     first_matchup=True
     for d in upcoming:
         out+=f'<h4 style="font-size:15px;text-align:center;color:#35586f;margin:14px 0 5px">{d:%A}</h4>'
@@ -685,7 +704,7 @@ def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
             first_matchup=False
     out+=f"<p><a href='{DASHBOARD}'>View the full Batspool2027 dashboard.</a></p>"
     out+="</div>"
-    return SUBJECTS[day.weekday()]+" | Batspool2027", "<html><body style='font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:22px;color:#223140;max-width:660px;margin:auto;padding:12px 12px'>"+out+"</body></html>"
+    return SUBJECTS[day.weekday()]+" | Batspool2027", "<html><body style='font-family:Arial,Helvetica,sans-serif;font-size:15px;font-variant-numeric:tabular-nums;line-height:22px;color:#223140;max-width:660px;margin:auto;padding:12px 12px'>"+out+"</body></html>"
 
 def main():
     parser=argparse.ArgumentParser()
