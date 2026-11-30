@@ -433,11 +433,21 @@ def box_highlights(g):
     rows=b["playerByGameStats"]
     out=[]
     for side in ("homeTeam","awayTeam"):
+        team=g[side]["abbrev"]
+        players=[p for group in ("forwards","defense","goalies") for p in rows[side].get(group,[])]
+        surnames=defaultdict(set)
+        for p in players:
+            name=p["name"]["default"]
+            surname=re.sub(r"^(?:[^\\s.]+\\.\\s*)+", "", name).strip()
+            surnames[surname.casefold()].add(p.get("playerId",name))
         for group in ("forwards","defense"):
             for p in rows[side][group]:
                 goals=int(p["goals"]); pts=int(p["points"])
                 if goals>=3 or pts>=4:
-                    out.append((p["name"]["default"],goals,pts,g[side]["abbrev"]))
+                    name=p["name"]["default"]
+                    surname=re.sub(r"^(?:[^\\s.]+\\.\\s*)+", "", name).strip()
+                    label=name if len(surnames[surname.casefold()])>1 else surname
+                    out.append((label,goals,pts,team))
     return out
 
 def team_stats(day, teams):
