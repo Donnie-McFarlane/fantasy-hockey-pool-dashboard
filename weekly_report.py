@@ -206,7 +206,7 @@ def scheduled_games_table(headers, rows):
     widths = [34] + ([48/day_count] * day_count if day_count else []) + [18]
     out += "<colgroup>" + "".join(f'<col style="width:{w:.2f}%">' for w in widths) + "</colgroup>"
     out += "<tr>" + "".join(
-        '<th style="padding:7px 3px;white-space:nowrap;word-break:normal;background:#e9eff4;text-align:'+("left" if i==0 else "center")+';color:#29475c;font-size:12px;font-weight:700">'
+        '<th style="padding:7px 3px;white-space:nowrap;word-break:normal;background:#e9eff4;text-align:'+"center"+';color:#29475c;font-size:12px;font-weight:700">'
         + h(x) + "</th>" for i,x in enumerate(headers)) + "</tr>"
     for row in rows:
         out += "<tr>"
@@ -229,7 +229,7 @@ def scheduled_games_table(headers, rows):
                         background = shades[1]
             out += ('<td style="padding:6px 3px;border-bottom:1px solid #ddd;'
                     f'background:{background};color:#000;text-align:'
-                    + ("left" if index == 0 else "center") + '">' + stat_text(value) + "</td>")
+                    + "center" + '">' + stat_text(value) + "</td>")
         out += "</tr>"
     return out + "</table>"
 
@@ -241,6 +241,7 @@ def table(headers, rows, heat=False, compact_header=False):
         out += '<colgroup><col style="width:65%"><col style="width:35%"></colgroup>'
     matchup = headers == ["Matchup", "Pts", "Rank", "Last 5"]
     text_columns = {i for i,x in enumerate(headers) if x in ("Matchup","Player","Contestant","Name")}
+    if headers == ["Contestant","Pts"]: text_columns.clear()
     if headers == ["Rank","Contestant","Pts","Week","+/-","Behind lead","Behind money"]:
         out = out.replace("width:100%;", "width:100%;table-layout:fixed;font-size:12px;", 1)
         out += '<colgroup>' + "".join(f'<col style="width:{w}%">' for w in (8,26,12,12,10,16,16)) + "</colgroup>"
