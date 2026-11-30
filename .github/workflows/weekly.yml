@@ -69,6 +69,11 @@ jobs:
         env:
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
         run: test -n "$GMAIL_APP_PASSWORD" || { echo '::error::GMAIL_APP_PASSWORD missing'; exit 1; }
+      - name: Prepare trimmed team logos
+        if: steps.timing.outputs.send != 'false'
+        run: |
+          python3 -m pip install pillow cairosvg
+          python3 scripts/trim_logos.py
       - name: Calculate and send report
         if: steps.timing.outputs.send != 'false'
         env:
