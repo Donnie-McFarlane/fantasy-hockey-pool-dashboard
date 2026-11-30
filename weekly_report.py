@@ -254,7 +254,7 @@ def table(headers, rows, heat=False, compact_header=False):
         out = out.replace("width:100%;", "width:66%;max-width:280px;margin:0 auto;table-layout:fixed;", 1)
         out += '<colgroup><col style="width:60%"><col style="width:40%"></colgroup>'
     matchup = headers == ["Matchup", "Pts", "Rank", "Last 5"]
-    text_columns = {i for i,x in enumerate(headers) if x in ("Matchup","Player","Contestant","Name")}
+    text_columns = {i for i,x in enumerate(headers) if x in ("Matchup","Player","Contestant","Name","Interval")}
     if headers == ["Contestant","Pts"]: text_columns.clear()
     if headers == ["Rank","Contestant","Pts","Week","+/-","Behind lead","Behind money"]:
         out = out.replace("width:100%;", "width:100%;table-layout:fixed;font-size:15px;", 1)
@@ -262,6 +262,10 @@ def table(headers, rows, heat=False, compact_header=False):
     elif headers == ["Player","Pts","Round","Contestant"]:
         out = out.replace("width:100%;", "width:100%;table-layout:fixed;", 1)
         out += '<colgroup>' + "".join(f'<col style="width:{w}%">' for w in TABLE_WIDTHS["picks"]) + "</colgroup>"
+    if headers in (["Name","GP","Pts","Pts/GP","Adj. Pts"],["Interval","Pts/GP","Change"]):
+        widths=(30,13,13,21,23) if len(headers)==5 else (48,26,26)
+        out=out.replace("width:100%;","width:100%;table-layout:fixed;",1)
+        out+='<colgroup>'+ "".join(f'<col style="width:{w}%">' for w in widths)+"</colgroup>"
     if matchup:
         # Make matchup / last-five information comfortably readable on phones.
         out += '<colgroup><col style="width:36%"><col style="width:15%"><col style="width:19%"><col style="width:30%"></colgroup>'
@@ -566,6 +570,17 @@ def render_team_highlights(events):
     # Style score tokens only in text segments, never in image attributes.
     return "".join(part if part.startswith("<") else re.sub(r"\b\d+–\d+(?: \((?:OT|SO)\))?",lambda m: '<span style="font-family:Arial,Helvetica,sans-serif;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;color:#173b55">'+m.group()+"</span>",part) for part in re.split(r"(<[^>]+>)",prose))
 
+def efficiency_table(pool,logs,first,last):
+    totals=[]
+    for contestant in pool["contestants"]:
+        games=[g for p in contestant["players"] for g in logs[p["playerId"]] if str(first)<=g["gameDate"]<=str(last)]
+        totals.append((contestant["name"],len(games),sum(g["points"] for g in games)))
+    average=sum(gp for _,gp,_ in totals)/len(totals) if totals else 0
+    rows=[]
+    for name,gp,pts in sorted(totals,key=lambda x:(-(x[2]/x[1] if x[1] else -1),-x[2],x[0])):
+        rows.append((name,gp,pts,f"{pts/gp:.2f}" if gp else "N/A",f"{pts/gp*average:.1f}" if gp else "N/A"))
+    return subheading("Scoring Efficiency")+table(["Name","GP","Pts","Pts/GP","Adj. Pts"],rows)+note("GP = player-games. Adj. Pts = Pts/GP × average GP.")
+
 def scoring_paces(games,last):
     opener=dt.date(2026,9,29)
     elapsed=(last-opener).days+1
@@ -582,7 +597,9 @@ def scoring_paces(games,last):
         baseline=sum(g["points"] for g in prior)/len(prior)
         if not baseline: continue
         pace=sum(g["points"] for g in recent)/len(recent)
-        rows.append((label,f"{100*(pace/baseline-1):+.1f}%"))
+        change=100*(pace/baseline-1)
+        color="#237344" if change>0 else "#a52d35" if change<0 else "#000"
+        rows.append((label,f"{pace:.2f}",Markup(f'<span style="color:{color};font-weight:600">{change:+.1f}%</span>')))
     return rows
 
 def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
@@ -650,9 +667,11 @@ def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
     out+='<div style="text-align:center">'
     s=summarize(pool,logs,first,last,draft,diagnostic)
     out+=render_period(s,played=bool(past))
+    out+=efficiency_table(pool,logs,first,last)
     if day.weekday()==6:
         week=summarize(pool,logs,day-7*DAY,last,draft,diagnostic)
         out+=render_period(week,True,any(p["points"] for p in week["players"]))
+        out+=efficiency_table(pool,logs,day-7*DAY,last)
     if diagnostic:
         rows=s['discrepancies']+(week['discrepancies'] if day.weekday()==6 else [])
         out=section('Diagnostic test — unreconciled statistics')+para('Dashboard and NHL game-log totals may differ. Injury indicators reflect the saved checkpoint.')+table(['Contestant','Period','Dashboard','NHL','Difference'],rows)+out
@@ -668,7 +687,7 @@ def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
         pace_rows=scoring_paces([g for p in personal_players for g in logs[p["playerId"]]],last)
         board_now={p["id"]:p for p in pool.get("playerBoard",{}).get("rows",[])}
         injuries=str(sum(bool(board_now.get(p["playerId"],{}).get("injury")) for p in personal_players)) if pool["end"]==str(last) else "N/A"
-        out+=section("Your Players")+table(["Points","Goals","Assists"],[[Markup(f"<strong>{goals+assists}</strong>"),goals,assists]])+ (subheading("Scoring Pace vs Earlier Season")+table(["Interval","Change"],pace_rows)+note("Points per player-game vs preceding season.") if pace_rows else "")+para(f"Injured players: {injuries} of {len(personal_players)}")
+        out+=section("Your Players")+table(["Points","Goals","Assists"],[[Markup(f"<strong>{goals+assists}</strong>"),goals,assists]])+ (subheading("Scoring Pace vs Earlier Season")+table(["Interval","Pts/GP","Change"],pace_rows)+note("Points per player-game vs preceding season.") if pace_rows else "")+para(f"Injured players: {injuries} of {len(personal_players)}")
     labels=completed_player_labels(personal_players,logs)
     out+=section("Around the NHL")
     if personalize: out+=note("Game stats: (G-A)")
