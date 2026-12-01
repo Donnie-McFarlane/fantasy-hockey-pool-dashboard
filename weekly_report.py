@@ -810,7 +810,7 @@ def main():
 
 def deliver(args,day,subject,body,recipients,mid):
     password=os.environ["GMAIL_APP_PASSWORD"]
-    if not args.draft and not args.test and not args.format_test and not args.report_date and not (10 <= dt.datetime.now(TZ).hour < 11): raise ValueError("Outside 10–11 a.m. Toronto delivery window")
+    if not args.draft and not args.test and not args.format_test and not args.report_date and not (dt.time(7, 30) <= dt.datetime.now(TZ).time() < dt.time(8, 30)): raise ValueError("Outside 7:30–8:30 a.m. Toronto delivery window")
     with imaplib.IMAP4_SSL("imap.gmail.com",timeout=30) as imap:
         imap.login(SENDER,password)
         status,_=imap.select('"[Gmail]/Sent Mail"',readonly=True)
