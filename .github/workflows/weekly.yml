@@ -4,9 +4,6 @@ on:
     workflows: [Refresh private DonniesPool dashboard]
     types: [completed]
     branches: [main]
-  push:
-    branches: [main]
-    paths: ['.github/workflows/weekly.yml']
   workflow_dispatch:
     inputs:
       report_mode:
@@ -30,7 +27,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   email:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[prepare-today]') || contains(github.event.head_commit.message, '[diagnostic-today]') || contains(github.event.head_commit.message, '[format-preview]'))))
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'))
     runs-on: ubuntu-latest
     timeout-minutes: 40
     environment: live
@@ -38,7 +35,7 @@ jobs:
       - name: Check report day
         id: timing
         env:
-          PREVIEW: ${{ contains(github.event.head_commit.message, '[format-preview]') }}
+          PREVIEW: ${{ github.event_name == 'workflow_dispatch' && inputs.report_mode != 'full' }}
         run: |
           python3 - <<'PY'
           import datetime as dt
@@ -88,19 +85,15 @@ jobs:
           WEEKLY_RECIPIENTS: ${{ secrets.WEEKLY_RECIPIENTS }}
           CONTESTANT_NAMES: ${{ secrets.CONTESTANT_NAMES }}
           REPORT_DATE: ${{ inputs.report_date }}
-          PERSONAL_PREVIEW: ${{ contains(github.event.head_commit.message, '[personal-preview]') }}
+          REPORT_MODE: ${{ inputs.report_mode }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
-          if [[ "${{ github.event_name }}" == "push" && "${{ contains(github.event.head_commit.message, '[diagnostic-today]') }}" == "true" ]]; then
-            python3 weekly_report.py --checkpoint "$RUNNER_TEMP/scores.json" --report-date 2026-11-29 --format-test --diagnostic --send
-          elif [[ "${{ github.event_name }}" == "push" && "${{ contains(github.event.head_commit.message, '[format-preview]') }}" == "true" ]]; then
-            if [[ -z "$WEEKLY_SENDER" ]]; then
-              export WEEKLY_SENDER="$(python3 -c 'import os; a=[x for x in os.environ["WEEKLY_RECIPIENTS"].replace(","," ").split() if x.split("@")[0].endswith(".donnie")]; assert len(a)==1; print(a[0])')"
-              echo "::add-mask::$WEEKLY_SENDER"
-            fi
-            python3 weekly_report.py --checkpoint "$RUNNER_TEMP/scores.json" --report-date 2026-11-29 --format-test --personalize "$(python3 -c 'import os,json; m=json.loads(os.environ.get("REPORT_RECIPIENT_MAP") or "{}"); print(m.get(os.environ["WEEKLY_SENDER"], "Donnie"))')" --send
-          elif [[ "${{ github.event_name }}" == "workflow_dispatch" && "${{ inputs.report_mode }}" != "full" ]]; then
+          if [[ "$EVENT_NAME" == "workflow_dispatch" && "$REPORT_MODE" != "full" ]]; then
             args=(--format-test --send)
             if [[ -n "$REPORT_DATE" ]]; then args+=(--report-date "$REPORT_DATE"); fi
+            if [[ "$REPORT_MODE" == "personalized-preview" ]]; then
+              args+=(--personalize "$(python3 -c 'import os,json; print(json.loads(os.environ["REPORT_RECIPIENT_MAP"])[os.environ["WEEKLY_SENDER"]])')")
+            fi
             python3 weekly_report.py --checkpoint "$RUNNER_TEMP/scores.json" "${args[@]}"
           else
             python3 weekly_report.py --checkpoint "$RUNNER_TEMP/scores.json" --draft
@@ -109,45 +102,3 @@ jobs:
         if: always()
         run: |
           if [[ -f "$RUNNER_TEMP/scores.json" ]]; then shred -u "$RUNNER_TEMP/scores.json" || true; fi
-
-# Sender-only mobile layout verification.
-
-# Retry after updating header assertions.
-
-# Verify refined table alignment by private preview.
-
-# Verify restored logo size and uniform line spacing.
-
-# Verify justified introduction and team score styling.
-
-# Verify unified typography in private preview.
-
-# Verify compact line spacing and enlarged logos.
-
-# Retry compact logo preview after updating regression assertion.
-
-# Preview compact spacing and trailing logos.
-
-# Verify native inline image centering.
-
-# Preview tighter trailing logo groups.
-
-# Retry after updating label markup assertions.
-
-# Preview surname-only introduction.
-
-# Retry corrected surname parsing.
-
-# Preview left aligned introduction.
-
-# Preview spaced and centered trimmed logos.
-
-# Preview rebalanced tables.
-
-# Preview rolling scoring pace.
-
-# Preview scoring efficiency and pace tables.
-
-# Retry after correcting formatting regression expectations.
-
-# Requested repeat delivery of personalized preview.
