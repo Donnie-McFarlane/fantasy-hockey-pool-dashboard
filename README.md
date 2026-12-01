@@ -2,11 +2,11 @@
 
 **Who scored last night? Who’s in the money? Which draft pick is paying off?**
 
-DonniesPool is a fun new way to get the most out of your hockey pool. Catch up on yesterday's action, then dig into the scoring runs, standings swings, and player performances behind the numbers. DonniesPool is built for both desktop and mobile display.
+DonniesPool is a fun new way to get the most out of your hockey pool. Catch up on yesterday's action, then dig into the scoring runs, standings swings, and player performances behind the numbers. DonniesPool is built for both desktop and mobile display, with personalized email reports for the active pool three mornings a week.
 
 **[Try the interactive demo](https://donnie-mcfarlane.github.io/fantasy-hockey-pool-dashboard/)**
 
-The public demo shows a real pool snapshot (with aliases applied, for ego protection). Private versions [dashboard for Bat’s Pool 2027](https://batspool2027-private.pages.dev/) are secured with Cloudflare, requiring participants to enter an emailed passcode for device recognition (first-time only). Please reach out if you want me to set up a private or custom pool for you! :) [Get in touch on GitHub](https://github.com/Donnie-McFarlane).
+The public demo shows a real pool snapshot (with aliases applied, for ego protection). Private versions, like the [dashboard for Bat’s Pool 2027](https://batspool2027-private.pages.dev/), are secured with Cloudflare, requiring authorized participants to enter an emailed passcode when authentication is needed. Please reach out if you want me to set up a private or custom pool for you! :) [Get in touch on GitHub](https://github.com/Donnie-McFarlane).
 
 [![DonniesPool desktop demo showing cumulative season points for eleven contestants](docs/screenshots/season-points-desktop.webp)](https://donnie-mcfarlane.github.io/fantasy-hockey-pool-dashboard/)
 
@@ -23,6 +23,24 @@ The public demo shows a real pool snapshot (with aliases applied, for ego protec
 - **Points and position changes over the same dates.** See who scored the most in your chosen window and who actually gained ground in the standings.
 - **Player leaderboard and draft comparisons.** Sort by season points, last night, the last seven days, or how far a player is above their draft-round average. Filter by contestant, position, draft round, or availability. Expand a player for the scoring breakdown.
 - **Daily refresh for the active pool.** The workflow is scheduled to import completed NHL scoring and publish the updated dashboard each morning.
+
+## Your hockey pool, straight to your inbox
+
+Can't check the dashboard every day? The active pool also has a personalized newsletter, delivered three mornings a week. Each subscriber gets their own report, with their own roster highlighted throughout.
+
+| Report | Catch up on | Look ahead to |
+| --- | --- | --- |
+| **The SMT Report** · Wednesday | Sunday–Tuesday | Wednesday–Thursday |
+| **The Friday Check-Up** · Friday | Wednesday–Thursday | Friday–Saturday |
+| **The Sunday Review** · Sunday | Friday–Saturday, plus the week in review | Sunday–Tuesday |
+
+- **The pool in review.** See the top contestants and draft picks, standout scoring performances, changes in standings, and scoring efficiency (including points per player-game and points adjusted for differences in games played).
+- **Your players.** See your roster's goals, assists, points and injury count. Compare recent scoring pace against the earlier season over progressively longer windows as sufficient data becomes available.
+- **Around the NHL.** Catch up on game results, standout player performances, big wins, upsets and streaks. Your own players' goals and assists appear alongside the relevant completed games.
+- **Looking ahead.** Compare how many players each contestant has scheduled to play, with injury indicators. See upcoming matchups, team standings points, divisional ranks and last-five records, plus season goal and assist totals for your players on those teams.
+- **Made for your inbox.** Compact tables, NHL team logos and a link straight back to the private dashboard. Reports are individually addressed, rather than sent to a shared mailing list.
+
+The reports are prepared after the morning dashboard refresh, with delivery targeted for **7:30 a.m. Toronto time**. The newsletter is available to subscribed participants in the private pool; the public demo does not expose subscriber details.
 
 ## Desktop and mobile screenshots
 
@@ -122,6 +140,34 @@ Create a GitHub Actions environment named `live`, restricted to the default bran
 - `CLOUDFLARE_ACCOUNT_ID` identifies that Cloudflare account.
 - `LIVE_STATE_KEY` is a randomly generated encryption passphrase for the scoring checkpoint in the `live-state` branch. Keep a private backup.
 
-Run **Refresh private DonniesPool dashboard** manually to verify the first deployment. Set the repository Actions variable `LIVE_ENABLED` to `true` to enable the 3:00 a.m. Toronto run and the 5:15 a.m. retry.
+Run **Refresh private DonniesPool dashboard** manually to verify the first deployment. Set the repository Actions variable `LIVE_ENABLED` to `true` to enable the daily scheduled refresh. The current workflow has four UTC triggers (08:07, 08:37, 09:17 and 10:17 UTC), corresponding to 3:07–5:17 a.m. EST or 4:07–6:17 a.m. EDT. GitHub's scheduled runs may be delayed.
+
+</details>
+
+<details>
+<summary>Personalized newsletter setup</summary>
+
+The newsletter uses the same live scoring checkpoint as the dashboard. After a successful refresh on Wednesday, Friday or Sunday, [the report workflow](.github/workflows/weekly.yml) validates the scoring and injury dates, runs the regression tests, and prepares an individual HTML email for each active subscriber.
+
+Add these additional secrets to the same `live` environment:
+
+- `WEEKLY_SENDER` is the sending Gmail address.
+- `GMAIL_APP_PASSWORD` authenticates the Python report generator with Gmail.
+- `REPORT_RECIPIENT_MAP` is a JSON object mapping email addresses to their exact contestant display names.
+- `WEEKLY_RECIPIENTS` is the comma-separated list of active subscriber addresses. Each subscriber must have a unique, valid contestant mapping. The address book can include participants who haven't subscribed yet; update only the subscriber list to add or remove existing mapped participants.
+
+Use fictitious addresses and names when documenting or testing configuration publicly. Keep real names, addresses and credentials in secrets.
+
+The workflow saves production reports as Gmail drafts using IMAP. For the active pool, scheduled ChatGPT tasks send the validated drafts at 7:30 a.m. Toronto time and check delivery at 7:35 a.m. These tasks are configured separately from this repository and require an authorized Gmail connection; a repository clone alone does not configure them. Recipient-specific message identifiers help prevent duplicate drafts and sends. The delivery check flags problems and any inability to independently verify the complete subscriber list.
+
+Run **Send Batspool report** manually in `format-test` or `personalized-preview` mode to send a sender-only preview. The latter uses the sender's contestant mapping. Direct Python SMTP delivery is also supported; ordinary direct production sends without an explicit report date are restricted to 7:30–8:30 a.m. Toronto time. That restriction does not govern delivery through the separately scheduled Gmail tasks.
+
+Run the report tests locally with:
+
+```sh
+python3 -m unittest discover -s tests -p test_weekly_report.py -v
+```
+
+The dashboard and newsletter run in the cloud; no personal computer or phone needs to remain online.
 
 </details>
