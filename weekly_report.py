@@ -741,6 +741,28 @@ def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
     out+="</div>"
     return SUBJECTS[day.weekday()]+" | Batspool2027", "<html><body style='font-family:Arial,Helvetica,sans-serif;font-size:15px;font-variant-numeric:tabular-nums;line-height:22px;color:#223140;max-width:660px;margin:auto;padding:12px 12px'>"+out+"</body></html>"
 
+def subscribed_recipients(mapping, recipients, names):
+    """Validate only active subscriptions; unused address-book entries are inert."""
+    if not isinstance(mapping, dict) or not recipients or len(set(recipients)) != len(recipients):
+        raise ValueError("Invalid private recipient configuration")
+    if any(not isinstance(address, str) or not address or "@" not in address for address in recipients):
+        raise ValueError("Invalid private recipient configuration")
+    if any(address not in mapping or not isinstance(mapping[address], str) or mapping[address] not in names for address in recipients):
+        raise ValueError("Invalid private recipient configuration")
+    if len({mapping[address] for address in recipients}) != len(recipients):
+        raise ValueError("Invalid private recipient configuration")
+    return {address: mapping[address] for address in sorted(recipients)}
+
+
+def recipient_message_id(day, recipient):
+    # Stable even when subscriptions are added or removed. No address in header.
+    import hashlib
+    import hmac
+    key = os.environ["LIVE_STATE_KEY"].encode()
+    digest = hmac.new(key, recipient.encode(), hashlib.sha256).hexdigest()[:32]
+    return f"<batspool-{day}-recipient-{digest}@gmail.com>"
+
+
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--checkpoint",required=True,type=Path)
@@ -764,20 +786,16 @@ def main():
     pool=relabel(pool,live_names(pool))
     if (args.send or args.draft) and not args.format_test:
         try:
-            mapping=json.loads(os.environ["REPORT_RECIPIENT_MAP"])
-            if set(mapping)!=set(RECIPIENTS) or len(mapping)!=2 or SENDER not in mapping:
-                raise ValueError
             names={c["name"] for c in pool["contestants"]}
-            if not set(mapping.values())<=names or len(set(mapping.values()))!=2:
-                raise ValueError
+            mapping=subscribed_recipients(json.loads(os.environ["REPORT_RECIPIENT_MAP"]), RECIPIENTS, names)
         except (KeyError, ValueError, TypeError):
             raise ValueError("Invalid private recipient configuration") from None
         if args.test: raise ValueError("Use sender-only format test")
         if pool["end"]!=str(day-DAY) or pool.get("playerBoard",{}).get("injuryDate")!=str(day):
             raise ValueError("Report checkpoint or injury data not current")
         reports=[(recipient,*build_report(pool,day,personalize=mapping[recipient])) for recipient in sorted(mapping)]
-        for index,(recipient,subject,body) in enumerate(reports):
-            deliver(args,day,subject,body,(recipient,),f"<batspool-{day}-recipient-{index+1}@gmail.com>")
+        for recipient,subject,body in reports:
+            deliver(args,day,subject,body,(recipient,),recipient_message_id(day,recipient))
         return
     subject,body=build_report(pool,day,format_test=args.format_test,personalize=args.personalize,diagnostic=args.diagnostic)
     if args.diagnostic: subject="[DIAGNOSTIC TEST] "+subject
@@ -785,9 +803,9 @@ def main():
     if args.test and not args.format_test: subject="[TEST] "+subject
     if args.preview: args.preview.write_text(body,encoding="utf-8")
     if not (args.send or args.draft): return
-    recipients=(SENDER,) if args.format_test else RECIPIENTS
-    if not args.format_test and (len(RECIPIENTS)!=2 or len(set(RECIPIENTS))!=2 or SENDER not in RECIPIENTS): raise ValueError("Invalid recipient configuration")
-    deliver(args,day,subject,body,recipients,make_msgid(domain="gmail.com"))
+    if not args.format_test or not SENDER:
+        raise ValueError("Sender-only format test required")
+    deliver(args,day,subject,body,(SENDER,),make_msgid(domain="gmail.com"))
 
 
 def deliver(args,day,subject,body,recipients,mid):

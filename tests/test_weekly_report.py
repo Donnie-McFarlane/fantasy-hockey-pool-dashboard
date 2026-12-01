@@ -334,5 +334,41 @@ class DisplayRules(unittest.TestCase):
         self.assertEqual(wr.windows(date(2026,11,27))[0],date(2026,11,25))
 
 
+
+class RecipientSubscriptions(unittest.TestCase):
+    def test_subset_and_expansion(self):
+        addresses = {f"user{i}@example.invalid": f"Contestant {i}" for i in range(11)}
+        names = set(addresses.values())
+        for count in (1, 2, 5, 10, 11):
+            active = tuple(list(addresses)[-count:])
+            self.assertEqual(wr.subscribed_recipients(addresses, active, names),
+                             {a: addresses[a] for a in active})
+
+    def test_unused_entries_do_not_block_delivery(self):
+        self.assertEqual(wr.subscribed_recipients(
+            {"a@example.invalid": "A", "b@example.invalid": "Unverified"},
+            ("a@example.invalid",), {"A"}), {"a@example.invalid": "A"})
+
+    def test_invalid_active_subscriptions(self):
+        mapping = {"a@example.invalid": "A", "b@example.invalid": "A",
+                   "c@example.invalid": "Unknown"}
+        for active in ((), ("missing@example.invalid",),
+                       ("a@example.invalid", "a@example.invalid"),
+                       ("a@example.invalid", "b@example.invalid"),
+                       ("c@example.invalid",)):
+            with self.subTest(active=active), self.assertRaises(ValueError):
+                wr.subscribed_recipients(mapping, active, {"A"})
+        with self.assertRaises(ValueError):
+            wr.subscribed_recipients([], ("a@example.invalid",), {"A"})
+
+    def test_message_id_stable_and_private(self):
+        with patch.dict(os.environ, {"LIVE_STATE_KEY": "synthetic-test-key"}):
+            first = wr.recipient_message_id("2026-12-02", "a@example.invalid")
+            self.assertEqual(first, wr.recipient_message_id("2026-12-02", "a@example.invalid"))
+            self.assertNotEqual(first, wr.recipient_message_id("2026-12-02", "b@example.invalid"))
+            self.assertNotEqual(first, wr.recipient_message_id("2026-12-04", "a@example.invalid"))
+            self.assertNotIn("a@example.invalid", first)
+
+
 if __name__ == "__main__":
     unittest.main()

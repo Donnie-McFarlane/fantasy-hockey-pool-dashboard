@@ -83,6 +83,7 @@ jobs:
         env:
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           WEEKLY_SENDER: ${{ secrets.WEEKLY_SENDER }}
+          LIVE_STATE_KEY: ${{ secrets.LIVE_STATE_KEY }}
           REPORT_RECIPIENT_MAP: ${{ secrets.REPORT_RECIPIENT_MAP }}
           WEEKLY_RECIPIENTS: ${{ secrets.WEEKLY_RECIPIENTS }}
           CONTESTANT_NAMES: ${{ secrets.CONTESTANT_NAMES }}
