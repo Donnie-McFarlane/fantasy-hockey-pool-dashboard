@@ -391,10 +391,17 @@ def completed_player_labels(players, logs):
     return labels
 
 
+def matchup_player_html(label):
+    name, sep, stats = label.rpartition(" (")
+    if not sep:
+        return "<strong>"+stat_text(label)+"</strong>"
+    return "<strong>"+h(name)+"</strong> "+stat_text("("+stats)
+
+
 def result_player_html(labels, game_id, team):
     names=sorted(labels.get((game_id,team),[]))
     if not names: return ""
-    return '<div style="font-size:15px;line-height:1.4;color:#173b55;font-weight:600;padding-top:3px;white-space:normal">'+ "<br>".join(stat_text(n) for n in names)+"</div>"
+    return '<div style="font-size:13px;line-height:1.4;color:#173b55;font-weight:400;padding-top:3px;white-space:normal">'+ "<br>".join(matchup_player_html(n) for n in names)+"</div>"
 
 
 def render_results(games, player_labels=None):
@@ -480,7 +487,7 @@ def render_upcoming(games, stats, personal_teams):
             out += '<div style="font-size:13px;line-height:18px;color:#000">' + stat_text(f"{pts} | {rank} | {record}") + '</div>'
             names = sorted(personal_teams.get(team, []))
             if names:
-                out += '<div style="font-size:15px;line-height:1.4;color:#173b55;font-weight:600;padding-top:3px;white-space:normal">' + "<br>".join(stat_text(n) for n in names) + '</div>'
+                out += '<div style="font-size:13px;line-height:1.4;color:#173b55;font-weight:400;padding-top:3px;white-space:normal">' + "<br>".join(matchup_player_html(n) for n in names) + '</div>'
             out += "</td>"
         out += "</tr>"
     return out + "</table>"
