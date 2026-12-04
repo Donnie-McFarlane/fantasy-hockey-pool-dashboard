@@ -388,13 +388,33 @@ def compact_injury_status(status):
     }.get(key, "")
 
 
+def noninjury_status(status):
+    if not isinstance(status, str):
+        return None
+    key = re.sub(r"[^a-z0-9]", "", status.lower())
+    return {
+        "suspended":"SUSP", "suspension":"SUSP", "susp":"SUSP",
+        "healthyscratch":"HS", "scratch":"HS", "scratched":"HS", "hs":"HS",
+        "rest":"REST", "restday":"REST", "loadmanagement":"REST",
+        "personal":"PERS", "personalabsence":"PERS", "personalreasons":"PERS",
+        "personalreason":"PERS", "leaveofabsence":"LOA", "loa":"LOA",
+        "bereavement":"PERS", "noninjury":"", "noninjuryrelated":"",
+    }.get(key, None)
+
+
 def season_player_label(name, games, cutoff, injured=False):
     """Regular-season goals and assists through the report cutoff."""
     eligible=[g for g in games if g["gameDate"]<=str(cutoff)]
     goals=sum(int(g["goals"]) for g in eligible)
     assists=sum(int(g["assists"]) for g in eligible)
+    label = f"{name} ({goals}-{assists})"
+    if not injured:
+        return label
+    noninjury = noninjury_status(injured)
+    if noninjury is not None:
+        return label + " 🪑" + (" " + noninjury if noninjury else "")
     status = compact_injury_status(injured)
-    return f"{name} ({goals}-{assists})"+((" 🩼"+(" "+status if status else "")) if injured else "")
+    return label + " 🩼" + (" " + status if status else "")
 
 
 def completed_player_labels(players, logs):
@@ -732,7 +752,7 @@ def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
         goals=sum(g.get("goals",0) for g in games); assists=sum(g.get("assists",0) for g in games)
         pace_rows=scoring_paces([g for p in personal_players for g in logs[p["playerId"]]],last)
         board_now={p["id"]:p for p in pool.get("playerBoard",{}).get("rows",[])}
-        injuries=str(sum(bool(board_now.get(p["playerId"],{}).get("injury")) for p in personal_players)) if pool["end"]==str(last) else "N/A"
+        injuries=str(sum(bool(board_now.get(p["playerId"],{}).get("injury")) and noninjury_status(board_now.get(p["playerId"],{}).get("injury")) is None for p in personal_players)) if pool["end"]==str(last) else "N/A"
         out+=section("Your Players")+table(["Points","Goals","Assists"],[[Markup(f"<strong>{goals+assists}</strong>"),goals,assists]])+ (subheading("Scoring Pace vs Earlier Season")+table(["Interval","Pts/GP","Change"],pace_rows)+note("Points per player-game vs preceding season.") if pace_rows else "")+para(f"Injured players: {injuries} of {len(personal_players)}")
     labels=completed_player_labels(personal_players,logs)
     out+=section("Around the NHL")
@@ -755,7 +775,7 @@ def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
                 team=info.get("team") if pool["end"]==str(last) else None
                 team=team or (max(old,key=lambda g:g["gameDate"]).get("teamAbbrev") if old else None) or draft[str(ident)][2]
                 if team in teams_by_day[d]: eligible.append(info)
-            counts.append((len(eligible),sum(bool(p.get("injury")) for p in eligible) if format_test or pool["end"]==str(last) else 0))
+            counts.append((len(eligible),sum(bool(p.get("injury")) and noninjury_status(p.get("injury")) is None for p in eligible) if format_test or pool["end"]==str(last) else 0))
         rows.append([c["name"],*counts,(sum(x[0] for x in counts),sum(x[1] for x in counts))])
     out+=subheading("Scheduled Player Games")+scheduled_games_table(["Contestant",*[d.strftime("%a") for d in upcoming],"Total"],rows)+para("* indicates an injured player." if format_test or pool["end"]==str(last) else "Historical replay: injury indicators may not reflect the original report date. Scheduled appearances are not guaranteed participation.")
     clubs=set().union(*teams_by_day.values())
