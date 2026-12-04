@@ -23,6 +23,16 @@ class PickRules(unittest.TestCase):
         self.assertEqual([p["points"] for p in selected], expected)
         self.assertLessEqual(len(selected), 5)
 
+    def test_blowout_vocabulary_and_injury_status(self):
+        ordinary = {"routed","crushed","dominated","trounced","overwhelmed","cruised past","blew out"}
+        extreme = {"annihilated","demolished","humbled","steamrolled"}
+        for margin in (5,6):
+            self.assertEqual({wr.blowout_verb(margin,i) for i in range(28)}, ordinary)
+        for margin in (7,8,10):
+            self.assertEqual({wr.blowout_verb(margin,i) for i in range(28)}, extreme)
+        for raw, expected in (("Day-To-Day","DTD"),("Injured Reserve","IR"),("Long-Term Injured Reserve","LTIR"),("IR Non-Roster","IR-NR"),("Out","OUT"),("unknown","")):
+            self.assertEqual(wr.compact_injury_status(raw),expected)
+
     def test_upcoming_matchup_layout(self):
         games = [{"awayTeam":{"abbrev":"MTL"}, "homeTeam":{"abbrev":"TOR"}}]
         out = wr.render_upcoming(games, {"MTL":(18,"29th","0-3-2")}, {"MTL":["Example (2-4) 🩼 DTD"]})
@@ -188,12 +198,12 @@ class DisplayRules(unittest.TestCase):
         labels=wr.completed_player_labels(players,logs)
         game={"id":101,"homeTeam":{"abbrev":"MTL","score":4},"awayTeam":{"abbrev":"TOR","score":3}}
         output=wr.render_results([game],labels)
-        self.assertIn('Example One <span style="white-space:nowrap">(0-0)</span>',output)
-        self.assertIn('Example Two <span style="white-space:nowrap">(1-2)</span>',output)
-        self.assertNotIn('Example Two <span style="white-space:nowrap">(0-1)</span>',output)
+        self.assertIn('<strong>Example One</strong> <span style="white-space:nowrap">(0-0)</span>',output)
+        self.assertIn('<strong>Example Two</strong> <span style="white-space:nowrap">(1-2)</span>',output)
+        self.assertNotIn('<strong>Example Two</strong> <span style="white-space:nowrap">(0-1)</span>',output)
         self.assertNotIn("Absent",output)
-        self.assertLess(output.index("MTL_trimmed.png"),output.index('Example One <span style="white-space:nowrap">(0-0)</span>'))
-        self.assertLess(output.index("TOR_trimmed.png"),output.index('Example Two <span style="white-space:nowrap">(1-2)</span>'))
+        self.assertLess(output.index("MTL_trimmed.png"),output.index('<strong>Example One</strong> <span style="white-space:nowrap">(0-0)</span>'))
+        self.assertLess(output.index("TOR_trimmed.png"),output.index('<strong>Example Two</strong> <span style="white-space:nowrap">(1-2)</span>'))
         self.assertNotIn("Example One",wr.render_results([game]))
 
     def test_empty_scoreboard(self):
