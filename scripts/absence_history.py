@@ -1,6 +1,9 @@
 """Retrospective, pool-only availability records. Never infer a specific cause."""
 import datetime as dt
 import re
+import subprocess
+import unicodedata
+from html.parser import HTMLParser
 from collections import defaultdict
 
 def episodes(records, played):
@@ -23,6 +26,54 @@ def designation(status):
     code=codes.get(key,"UNK")
     return ("🩼" if code in {"DTD","IR","LTIR","IR-NR","OUT","ILL"} else "🪑",code)
 
+class Paragraphs(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.lines=[]
+        self.current=None
+    def handle_starttag(self, tag, attrs):
+        if tag=="p": self.current=[]
+    def handle_data(self, data):
+        if self.current is not None: self.current.append(data)
+    def handle_endtag(self, tag):
+        if tag=="p" and self.current is not None:
+            self.lines.append("".join(self.current).strip())
+            self.current=None
+
+def normalize(text):
+    return unicodedata.normalize("NFKD",text).encode("ascii","ignore").decode().lower()
+
+def parse_report(lines, rows):
+    found={}
+    for line in lines:
+        m=re.match(r"^(Scratched|Injured|Suspended)\\s*:\\s*(.*)",line,re.I)
+        if not m: continue
+        category,body=m.groups()
+        body=normalize(body)
+        for row in rows:
+            name=normalize(row["name"])
+            match=re.search(r"(?<![\\w])"+re.escape(name)+r"(?![\\w])(?:\\s*\\(([^)]*)\\))?",body)
+            if not match: continue
+            reason=(match.group(1) or "").strip()
+            icon,code=designation(reason)
+            if code=="UNK":
+                icon,code={"scratched":("🪑","SCR"),"injured":("🩼","INJ"),"suspended":("🪑","SUSP")}[category.lower()]
+            value=(icon,code,reason or code)
+            if row["id"] in found and found[row["id"]]!=value: found[row["id"]]=None
+            else: found[row["id"]]=value
+    return {k:v for k,v in found.items() if v is not None}
+
+def current_report(end, rows):
+    url="https://www.nhl.com/news/nhl-lineup-projections-2026-27-season"
+    raw=subprocess.run(["curl","-fsSL","--max-time","15",url],check=True,capture_output=True,text=True).stdout
+    # Rolling article must explicitly identify the requested publication date.
+    date=dt.date.fromisoformat(end)
+    if not re.search(r'"datePublished"\\s*:\\s*"'+re.escape(end),raw) and not re.search(r'"dateModified"\\s*:\\s*"'+re.escape(end),raw):
+        return {}
+    parser=Paragraphs()
+    parser.feed(raw)
+    return parse_report(parser.lines,rows)
+
 def update(pool, rows, logs, fetch, previous):
     end=pool["end"]
     old={r["id"]:r for r in previous.get("rows",[])}
@@ -30,6 +81,10 @@ def update(pool, rows, logs, fetch, previous):
     # Revisit recent dates; historical team assignment requires corroboration.
     days=[str(dt.date.fromisoformat(end)-dt.timedelta(days=i)) for i in range(7)]
     by_id={r["id"]:r for r in rows}
+    try: reported=current_report(end,rows)
+    except Exception as exc:
+        print("Optional NHL lineup report unavailable:",type(exc).__name__)
+        reported={}
     for day in sorted(days):
         try:
             games=fetch("https://api-web.nhle.com/v1/score/"+day)["games"]
@@ -68,8 +123,15 @@ def update(pool, rows, logs, fetch, previous):
                     icon,code="🪑","UNK"
                     if recent and row.get("injury") and old.get(pid,{}).get("injury")==row["injury"]:
                         icon,code=designation(row["injury"])
+                    reason=code
+                    source="ESPN adjacent snapshots" if code!="UNK" else "NHL boxscore"
+                    if day==end and pid in reported:
+                        ri,rc,reason=reported[pid]
+                        if code=="UNK" or ri!=icon or rc not in ("INJ","SCR"):
+                            icon,code=ri,rc
+                        source="NHL lineup report"
                     if key not in records or (records[key]["code"]=="UNK" and code!="UNK"):
-                        records[key]=dict(playerId=pid,gameId=gid,date=day,team=team,icon=icon,code=code,reason=code,source="ESPN adjacent snapshots" if code!="UNK" else "NHL boxscore")
+                        records[key]=dict(playerId=pid,gameId=gid,date=day,team=team,icon=icon,code=code,reason=reason,source=source)
     for row in rows:
         pid=row["id"]
         row["absences"]=episodes([r for r in records.values() if r["playerId"]==pid],{a["gameDate"] for a in logs[pid]})
