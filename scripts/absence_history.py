@@ -116,7 +116,7 @@ def update(pool, rows, logs, fetch, previous):
     # Revisit recent dates; historical team assignment requires corroboration.
     start=dt.date.fromisoformat(pool["start"])
     finish=dt.date.fromisoformat(end)
-    backfill=previous.get("absenceBaselineVersion")!=1
+    backfill=previous.get("absenceBaselineVersion")!=2
     days=[str(finish-dt.timedelta(days=i)) for i in range((finish-start).days+1 if backfill else 7) if finish-dt.timedelta(days=i)>=start]
     failed=False
     by_id={r["id"]:r for r in rows}
@@ -124,6 +124,16 @@ def update(pool, rows, logs, fetch, previous):
     except Exception as exc:
         print("Optional NHL lineup report unavailable:",type(exc).__name__)
         reported={}
+    # NHL publishes permanent, dated individual game previews.
+    clubs=dict(zip("ANA BOS BUF CAR CBJ CGY CHI COL DAL DET EDM FLA LAK MIN MTL NJD NSH NYI NYR OTT PHI PIT SEA SJS STL TBL TOR UTA VAN VGK WPG WSH".split(), "anaheim-ducks,boston-bruins,buffalo-sabres,carolina-hurricanes,columbus-blue-jackets,calgary-flames,chicago-blackhawks,colorado-avalanche,dallas-stars,detroit-red-wings,edmonton-oilers,florida-panthers,los-angeles-kings,minnesota-wild,montreal-canadiens,new-jersey-devils,nashville-predators,new-york-islanders,new-york-rangers,ottawa-senators,philadelphia-flyers,pittsburgh-penguins,seattle-kraken,san-jose-sharks,st-louis-blues,tampa-bay-lightning,toronto-maple-leafs,utah-mammoth,vancouver-canucks,vegas-golden-knights,winnipeg-jets,washington-capitals".split(",")))
+    def preview(g, day):
+        date=dt.date.fromisoformat(day)
+        slug=date.strftime("%B").lower()+"-"+str(date.day)+"-"+str(date.year)
+        url="https://www.nhl.com/news/"+clubs[g["awayTeam"]["abbrev"]]+"-"+clubs[g["homeTeam"]["abbrev"]]+"-game-preview-"+slug
+        raw=subprocess.run(["curl","-fsSL","--max-time","8",url],check=True,capture_output=True,text=True).stdout
+        parser=Paragraphs()
+        parser.feed(raw)
+        return parse_report(parser.lines,rows),url
     for day in sorted(days):
         try:
             games=fetch("https://api-web.nhle.com/v1/score/"+day)["games"]
@@ -145,6 +155,11 @@ def update(pool, rows, logs, fetch, previous):
                 failed=True
                 print("Optional absence boxscore unavailable:",gid,type(exc).__name__)
                 continue
+            game_report={}
+            game_source=""
+            if any((pid,gid) in records and records[pid,gid]["code"]=="UNK" for pid in by_id) or day==end:
+                try: game_report,game_source=preview(g,day)
+                except Exception: pass
             for side in ("homeTeam","awayTeam"):
                 team=g[side]["abbrev"]
                 if side not in sides: continue
@@ -174,6 +189,9 @@ def update(pool, rows, logs, fetch, previous):
                         if code=="UNK" or ri!=icon or rc not in ("INJ","SCR"):
                             icon,code=ri,rc
                         source="NHL lineup report"
+                    if pid in game_report:
+                        icon,code,reason=game_report[pid]
+                        source=game_source
                     if key not in records or (records[key]["code"]=="UNK" and code!="UNK"):
                         records[key]=dict(playerId=pid,gameId=gid,date=day,team=team,icon=icon,code=code,reason=reason,source=source)
     for row in rows:
@@ -182,6 +200,6 @@ def update(pool, rows, logs, fetch, previous):
             exceptions.append(dict(playerId=pid,date=end,team=row["team"],reason="Team or active roster changed"))
         row["eligibilityReview"]=[e for e in exceptions if e["playerId"]==pid]
         row["absences"]=episodes([r for r in records.values() if r["playerId"]==pid],{a["gameDate"] for a in logs[pid]})
-    if not failed: pool["absenceBaselineVersion"]=1
+    if not failed: pool["absenceBaselineVersion"]=2
     print("Roster eligibility review:",json.dumps(exceptions,separators=(",",":")),flush=True)
     return sorted(records.values(),key=lambda r:(r["date"],r["gameId"],r["playerId"]))
