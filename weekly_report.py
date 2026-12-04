@@ -373,12 +373,27 @@ def render_period(s,weekly=False,played=True):
         out+=field("Biggest Climb in Standings",move_text(s))
     return out
 
+def compact_injury_status(status):
+    if not isinstance(status, str):
+        return ""
+    key = re.sub(r"[^a-z0-9]", "", status.lower())
+    return {
+        "daytoday":"DTD", "dtd":"DTD", "dd":"DTD",
+        "injuredreserve":"IR", "ir":"IR",
+        "longterminjuredreserve":"LTIR", "longterminjured":"LTIR", "ltir":"LTIR",
+        "irnonroster":"IR-NR", "injuredreservenonroster":"IR-NR",
+        "injurednonroster":"IR-NR", "nonroster":"IR-NR", "irnr":"IR-NR",
+        "out":"OUT", "o":"OUT", "questionable":"Q", "doubtful":"D",
+        "gametimedecision":"GTD", "gtd":"GTD", "probable":"P",
+    }.get(key, "")
+
+
 def season_player_label(name, games, cutoff, injured=False):
     """Regular-season goals and assists through the report cutoff."""
     eligible=[g for g in games if g["gameDate"]<=str(cutoff)]
     goals=sum(int(g["goals"]) for g in eligible)
     assists=sum(int(g["assists"]) for g in eligible)
-    status = injured.strip() if isinstance(injured, str) else ""
+    status = compact_injury_status(injured)
     return f"{name} ({goals}-{assists})"+((" 🩼"+(" "+status if status else "")) if injured else "")
 
 
@@ -557,6 +572,11 @@ def team_highlights(past):
         if flags: events[d].append((wt,lt,w["score"],l["score"],wp,lp,ws,ls,tuple(flags),g["id"],g.get("gameOutcome",{}).get("lastPeriodType","REG")))
     return events
 
+def blowout_verb(margin, game_id):
+    verbs = ("annihilated", "demolished", "humbled", "steamrolled") if margin >= 7 else ("routed", "crushed", "dominated", "trounced", "overwhelmed", "cruised past", "blew out")
+    return verbs[game_id % len(verbs)]
+
+
 def render_team_highlights(events):
     groups=defaultdict(list)
     for event in events: groups[event[8]].append(event)
@@ -567,12 +587,7 @@ def render_team_highlights(events):
         return f"{row[2]}–{row[3]}"+(f" ({row[10]})" if row[10] in ("OT","SO") else "")
     for flags,rows in groups.items():
         if flags==("blowout",):
-            if len(rows)>1:
-                sentences.append("Lopsided victories included "+join([f"{w} over {l} ({a}–{b})" for w,l,a,b,*_ in rows])+".")
-            else:
-                w,l,a,b,*_=rows[0]
-                verb=("routed","overwhelmed","cruised past","defeated")[rows[0][9]%4]
-                sentences.append(f"{w} {verb} {l} {a}–{b}.")
+            sentences.append(join([f"{r[0]} {blowout_verb(r[2]-r[3], r[9])} {r[1]} {score(r)}" for r in rows])+".")
         elif flags==("upset",):
             if len(rows)>1:
                 sentences.append("Upset wins included "+join([f"{r[0]} over {r[1]} ({score(r)})" if r[10]=="REG" else f"{r[0]} over {r[1]}, {score(r)}" for r in rows])+".")
@@ -588,12 +603,12 @@ def render_team_highlights(events):
         else:
             for w,l,a,b,wp,lp,ws,ls,flags,ident,period in rows:
                 details=[]
-                if "blowout" in flags: details.append("a lopsided win")
                 if "upset" in flags: details.append("an upset")
                 if "losing" in flags: details.append(f"ending its {abs(ws)}-game losing streak")
                 if "winning" in flags: details.append(f"ending {l}'s {ls}-game winning streak")
                 suffix=f" ({period})" if period in ("OT","SO") else ""
-                sentences.append(f"{w} defeated {l} {a}–{b}{suffix}: "+join(details)+".")
+                verb = blowout_verb(a-b, ident) if "blowout" in flags else "defeated"
+                sentences.append(f"{w} {verb} {l} {a}–{b}{suffix}: "+join(details)+".")
     prose=" ".join(sentences)
     tokens={team for event in events for team in event[:2]}
     pattern=r"\b(?:"+"|".join(re.escape(team) for team in sorted(tokens))+r")\b" if tokens else None
