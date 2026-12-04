@@ -139,9 +139,11 @@ def build(pool, source_dir, reconcile=False):
                     print("Optional roster unavailable:",team,type(exc).__name__)
             for r in rows: r["activeRoster"]=r["id"] in active
             result["absenceRecords"]=update(pool,rows,season_logs,fetch,previous)
+            result["absenceBaselineVersion"]=pool.get("absenceBaselineVersion",previous.get("absenceBaselineVersion"))
         except Exception as exc:
             print("Optional absence update failed:",type(exc).__name__)
             result["absenceRecords"]=previous.get("absenceRecords",[])
+            result["absenceBaselineVersion"]=previous.get("absenceBaselineVersion")
             old={r["id"]:r for r in previous.get("rows",[])}
             for r in rows: r["absences"]=old.get(r["id"],{}).get("absences",[])
     return result
