@@ -109,3 +109,5 @@ jobs:
 # Historical reason enrichment and regression checks.
 
 # Revalidate official shootout scoring and refresh production.
+
+# Force official goal-event reconciliation.
