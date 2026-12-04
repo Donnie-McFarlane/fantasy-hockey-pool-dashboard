@@ -23,6 +23,17 @@ class PickRules(unittest.TestCase):
         self.assertEqual([p["points"] for p in selected], expected)
         self.assertLessEqual(len(selected), 5)
 
+    def test_upcoming_matchup_layout(self):
+        games = [{"awayTeam":{"abbrev":"MTL"}, "homeTeam":{"abbrev":"TOR"}}]
+        out = wr.render_upcoming(games, {"MTL":(18,"29th","0-3-2")}, {"MTL":["Example (2-4) 🩼 DTD"]})
+        self.assertLess(out.index("MTL_trimmed.png"), out.index("TOR_trimmed.png"))
+        self.assertIn("29th", out)
+        self.assertIn("🩼 DTD", out)
+        self.assertIn("N/A", out)
+        self.assertEqual(out.count('valign="top"'), 2)
+        self.assertIn("No NHL games scheduled.", wr.render_upcoming([], {}, {}))
+        self.assertEqual(wr.season_player_label("Example", [], "2026-11-26", "LTIR"), "Example (0-0) 🩼 LTIR")
+
     def test_no_points(self):
         self.check([], [])
         self.check([(0, 11)], [])
@@ -168,7 +179,7 @@ class DisplayRules(unittest.TestCase):
     def test_upcoming_season_player_totals(self):
         games=[{"gameDate":"2026-11-25","goals":2,"assists":3},{"gameDate":"2026-11-26","goals":0,"assists":1},{"gameDate":"2026-11-27","goals":4,"assists":2}]
         self.assertEqual(wr.season_player_label("Example",games,"2026-11-26"),"Example (2-4)")
-        self.assertEqual(wr.season_player_label("Example",games,"2026-11-26",True),"Example (2-4)*")
+        self.assertEqual(wr.season_player_label("Example",games,"2026-11-26",True),"Example (2-4) 🩼")
         self.assertEqual(wr.season_player_label("Example",[],"2026-11-26"),"Example (0-0)")
 
     def test_personalized_completed_games(self):
