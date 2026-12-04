@@ -114,7 +114,11 @@ def update(pool, rows, logs, fetch, previous):
         state=verified_state(ledger,record["playerId"],record["date"])
         if state is not None and (not state["eligible"] or state["team"]!=record["team"]): del records[key]
     # Revisit recent dates; historical team assignment requires corroboration.
-    days=[str(dt.date.fromisoformat(end)-dt.timedelta(days=i)) for i in range(7)]
+    start=dt.date.fromisoformat(pool["start"])
+    finish=dt.date.fromisoformat(end)
+    backfill=previous.get("absenceBaselineVersion")!=1
+    days=[str(finish-dt.timedelta(days=i)) for i in range((finish-start).days+1 if backfill else 7) if finish-dt.timedelta(days=i)>=start]
+    failed=False
     by_id={r["id"]:r for r in rows}
     try: reported=current_report(end,rows)
     except Exception as exc:
@@ -124,15 +128,21 @@ def update(pool, rows, logs, fetch, previous):
         try:
             games=fetch("https://api-web.nhle.com/v1/score/"+day)["games"]
         except Exception as exc:
+            failed=True
             print("Optional absence schedule unavailable:",day,type(exc).__name__)
             continue
         for g in games:
             if g.get("gameType")!=2 or g.get("gameState") not in ("FINAL","OFF"): continue
             gid=g["id"]
+            # Skip games with no eligible drafted nonparticipant.
+            teams={g[side]["abbrev"] for side in ("homeTeam","awayTeam")}
+            if not any(not any(a["gameId"]==gid for a in logs[pid]) and (row["team"] in teams or any(eligible_team(ledger,pid,day,t,row,old,previous,end,reported) for t in teams)) for pid,row in by_id.items()):
+                continue
             try:
                 box=fetch(f"https://api-web.nhle.com/v1/gamecenter/{gid}/boxscore")
                 sides=box["playerByGameStats"]
             except Exception as exc:
+                failed=True
                 print("Optional absence boxscore unavailable:",gid,type(exc).__name__)
                 continue
             for side in ("homeTeam","awayTeam"):
@@ -172,5 +182,6 @@ def update(pool, rows, logs, fetch, previous):
             exceptions.append(dict(playerId=pid,date=end,team=row["team"],reason="Team or active roster changed"))
         row["eligibilityReview"]=[e for e in exceptions if e["playerId"]==pid]
         row["absences"]=episodes([r for r in records.values() if r["playerId"]==pid],{a["gameDate"] for a in logs[pid]})
+    if not failed: pool["absenceBaselineVersion"]=1
     print("Roster eligibility review:",json.dumps(exceptions,separators=(",",":")),flush=True)
     return sorted(records.values(),key=lambda r:(r["date"],r["gameId"],r["playerId"]))
