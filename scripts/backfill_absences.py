@@ -26,7 +26,7 @@ def main(path):
     board["absenceRecords"]=records
     board["absenceBaselineVersion"]=context.get("absenceBaselineVersion",previous.get("absenceBaselineVersion"))
     board["absenceThrough"]=cutoff
-    if board["absenceBaselineVersion"]!=1: raise RuntimeError("Historical absence backfill incomplete")
+    if board["absenceBaselineVersion"]!=2: raise RuntimeError("Historical absence backfill incomplete")
     staging=path.with_suffix(".absence-next")
     staging.write_text(json.dumps(pool,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
     staging.replace(path)
