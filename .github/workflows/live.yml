@@ -102,3 +102,5 @@ jobs:
       - name: Remove private build output
         if: always()
         run: rm -rf "$RUNNER_TEMP/private-site"
+
+# December 4 scoring refresh and production report readiness check.
