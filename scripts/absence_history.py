@@ -14,7 +14,7 @@ def episodes(records, played):
         key=(r["code"],r.get("reason",""))
         prior=result[-1] if result else None
         gap=sum(prior["lastDate"]<d<r["date"] for d in played) if prior else 0
-        if prior and prior["_key"]==key and key[0]!="UNK" and gap<=2:
+        if prior and prior["_key"]==key and gap<=2:
             prior["games"]+=1
             prior["lastDate"]=r["date"]
         else:
@@ -48,13 +48,13 @@ def normalize(text):
 def parse_report(lines, rows):
     found={}
     for line in lines:
-        m=re.match(r"^(Scratched|Injured|Suspended)\\s*:\\s*(.*)",line,re.I)
+        m=re.match(r"^(Scratched|Injured|Suspended)\s*:\s*(.*)",line,re.I)
         if not m: continue
         category,body=m.groups()
         body=normalize(body)
         for row in rows:
             name=normalize(row["name"])
-            match=re.search(r"(?<![\\w])"+re.escape(name)+r"(?![\\w])(?:\\s*\\(([^)]*)\\))?",body)
+            match=re.search(r"(?<![\w])"+re.escape(name)+r"(?![\w])(?:\s*\(([^)]*)\))?",body)
             if not match: continue
             reason=(match.group(1) or "").strip()
             icon,code=designation(reason)
@@ -70,7 +70,7 @@ def current_report(end, rows):
     raw=subprocess.run(["curl","-fsSL","--max-time","15",url],check=True,capture_output=True,text=True).stdout
     # Rolling article must explicitly identify the requested publication date.
     date=dt.date.fromisoformat(end)
-    if not re.search(r'"datePublished"\\s*:\\s*"'+re.escape(end),raw) and not re.search(r'"dateModified"\\s*:\\s*"'+re.escape(end),raw):
+    if not re.search(r'"datePublished"\s*:\s*"'+re.escape(end),raw) and not re.search(r'"dateModified"\s*:\s*"'+re.escape(end),raw):
         return {}
     parser=Paragraphs()
     parser.feed(raw)
