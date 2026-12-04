@@ -23,6 +23,11 @@ class PickRules(unittest.TestCase):
         self.assertEqual([p["points"] for p in selected], expected)
         self.assertLessEqual(len(selected), 5)
 
+    def test_noninjury_absence_labels(self):
+        for raw, suffix in (("Suspended","🪑 SUSP"),("Healthy Scratch","🪑 HS"),("Rest Day","🪑 REST"),("Personal Reasons","🪑 PERS"),("Leave of Absence","🪑 LOA"),("Non-Injury Related","🪑"),("Injured Reserve","🩼 IR"),("Unknown","🩼"),(True,"🩼")):
+            self.assertEqual(wr.season_player_label("Example", [], "2026-12-03", raw), "Example (0-0) "+suffix)
+        self.assertEqual(wr.season_player_label("Example", [], "2026-12-03", False), "Example (0-0)")
+
     def test_blowout_vocabulary_and_injury_status(self):
         ordinary = {"routed","crushed","dominated","trounced","overwhelmed","cruised past","blew out"}
         extreme = {"annihilated","demolished","humbled","steamrolled"}
