@@ -65,6 +65,7 @@ def build(pool, source_dir, reconcile=False):
             if day == end:
                 night[ident] = night.get(ident, 0) + row["points"]
 
+    season_logs = {}
     if reconcile:
         history = {r["date"]:r for r in pool["history"]}
         # Full season player logs are retrieved once per roster player. They
@@ -73,6 +74,7 @@ def build(pool, source_dir, reconcile=False):
             ident=p["playerId"]
             data=fetch(f"https://api-web.nhle.com/v1/player/{ident}/game-log/20262027/2")
             games=data["gameLog"]
+            season_logs[ident]=games
             keys=[g["gameId"] for g in games]
             if len(keys)!=len(set(keys)): raise ValueError("Duplicate game log")
             return ident, sum(int(g["points"]) for g in games if g["gameDate"]<str(start))
@@ -123,6 +125,25 @@ def build(pool, source_dir, reconcile=False):
             base = history.get(str(end-dt.timedelta(days=days)),{}).get(name,0)
             if sum((r[key] or 0) for r in group) != c["actualPoints"]-base:
                 raise ValueError(f"{name}: {key} player totals disagree with standings")
-    return dict(end=str(end), start=str(start), today=str(today), injuryDate=report["timestamp"][:10], rows=rows)
+    previous=pool.get("playerBoard",{})
+    result=dict(end=str(end), start=str(start), today=str(today), injuryDate=report["timestamp"][:10], rows=rows)
+    if reconcile:
+        from absence_history import update
+        try:
+            active=set()
+            for team in sorted({r["team"] for r in rows}):
+                try:
+                    roster=fetch(f"https://api-web.nhle.com/v1/roster/{team}/current")
+                    active.update(p["id"] for group in roster.values() if isinstance(group,list) for p in group if "id" in p)
+                except Exception as exc:
+                    print("Optional roster unavailable:",team,type(exc).__name__)
+            for r in rows: r["activeRoster"]=r["id"] in active
+            result["absenceRecords"]=update(pool,rows,season_logs,fetch,previous)
+        except Exception as exc:
+            print("Optional absence update failed:",type(exc).__name__)
+            result["absenceRecords"]=previous.get("absenceRecords",[])
+            old={r["id"]:r for r in previous.get("rows",[])}
+            for r in rows: r["absences"]=old.get(r["id"],{}).get("absences",[])
+    return result
 
 
