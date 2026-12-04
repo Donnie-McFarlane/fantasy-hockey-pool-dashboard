@@ -1,5 +1,1202 @@
 {
   "schemaVersion": 1,
   "reviewedThrough": null,
-  "players": {}
+  "assumedThrough": "2026-12-03",
+  "players": {
+    "8471214": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "WSH",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8471215": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "PIT",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8471675": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "PIT",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8474141": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "CHI",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8474564": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "NSH",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8474578": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "PIT",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8474586": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "SEA",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8474590": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "TBL",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8474600": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "NSH",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8475158": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "NSH",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8475166": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "TOR",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8475168": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "DAL",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8475172": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "COL",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8475184": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "MTL",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8475692": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "LAK",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8475754": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "COL",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8475786": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "EDM",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8475810": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "PIT",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8475913": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "VGK",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8476389": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "UTA",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8476453": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "TBL",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8476459": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "NYR",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8476460": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "WPG",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8476468": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "NYR",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8476483": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "PIT",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8476880": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "WSH",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8476881": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "VGK",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8476887": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "NSH",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8476906": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "CAR",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8477404": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "TBL",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8477447": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "VGK",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8477476": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "COL",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8477492": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "COL",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8477500": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "NYI",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8477501": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "CBJ",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8477504": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "WPG",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8477933": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "FLA",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8477934": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "EDM",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8477935": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "FLA",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8477939": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "TOR",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8477940": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "CAR",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8477946": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-11-21",
+        "team": "DET",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved pre-trade affiliation"
+      },
+      {
+        "from": "2026-11-23",
+        "through": "2026-12-03",
+        "team": "MTL",
+        "eligible": true,
+        "source": "User-confirmed post-trade participation; trade date excluded pending game-specific evidence"
+      }
+    ],
+    "8477949": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "WSH",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8477951": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "UTA",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8477955": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "SEA",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8477956": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "BOS",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8477960": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "LAK",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8478010": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "TBL",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8478178": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "TOR",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8478398": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "WPG",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8478401": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "BOS",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8478402": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "EDM",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8478403": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "VGK",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8478407": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "SEA",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8478420": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "DAL",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8478427": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "CAR",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8478439": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "PHI",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8478440": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "WSH",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8478445": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "NYI",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8478449": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "DAL",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8478460": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "CBJ",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8478483": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "VGK",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8478493": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "MIN",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8478550": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "LAK",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8478864": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "MIN",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8479314": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "FLA",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8479318": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "TOR",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8479323": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "NYR",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8479325": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "BOS",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8479337": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "DET",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8479343": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "UTA",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8479345": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "WSH",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8479407": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "NJD",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8479410": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "UTA",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8479420": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "BUF",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8479542": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "TBL",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8479987": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "BOS",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8480002": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "NJD",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8480012": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "VAN",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8480014": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "WPG",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8480018": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "MTL",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8480023": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "STL",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8480027": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "DAL",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8480036": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "DAL",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8480039": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "COL",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8480069": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "COL",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8480208": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "OTT",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8480800": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "MIN",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8480801": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "FLA",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8480803": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "EDM",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8480830": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "CAR",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8480839": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "BUF",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8480893": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "TOR",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8481528": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "OTT",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8481533": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "PHI",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8481540": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "MTL",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8481542": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "DET",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8481557": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "MIN",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8481559": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "NJD",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8481604": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "NYR",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8481605": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "ANA",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8481617": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "EDM",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8481656": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "WSH",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8482077": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "STL",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8482078": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "DET",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8482109": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "NYR",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8482116": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "OTT",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8482146": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "NJD",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8482175": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "BOS",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8482699": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "UTA",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8482720": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "CBJ",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8482737": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "MTL",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8482740": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "DAL",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8482809": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "CAR",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8483431": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "UTA",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8483445": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "ANA",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8483457": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "MTL",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8483515": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "MTL",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8483516": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "STL",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8484144": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "CHI",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8484153": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "ANA",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8484166": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "CBJ",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8484227": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "SJS",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8484387": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "PHI",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8484762": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "ANA",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8484801": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "SJS",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8484984": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "MTL",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8485366": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "NYI",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8485391": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "CHI",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8485406": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "PHI",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8486067": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "TOR",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ],
+    "8486103": [
+      {
+        "from": "2026-09-29",
+        "through": "2026-12-03",
+        "team": "SJS",
+        "eligible": true,
+        "source": "Pool draft baseline; user-approved historical eligibility assumption, not independently verified"
+      }
+    ]
+  }
 }
