@@ -107,3 +107,5 @@ jobs:
 # Rebuild consolidated absence episodes.
 
 # Historical reason enrichment and regression checks.
+
+# Revalidate official shootout scoring and refresh production.
