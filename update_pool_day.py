@@ -99,9 +99,15 @@ def boxscore_rows(date: dt.date, drafted_ids: set[int]) -> list[dict]:
                 raise RuntimeError(f"Duplicate skater in box score {game_id} {side}")
             goals_scored = sum(p["goals"] for p in skaters)
             team_goals = game[side]["score"]
-            if goals_scored != team_goals and not (
-                game.get("periodDescriptor", {}).get("periodType") == "SO" and goals_scored + 1 == team_goals
-            ):
+            outcome = game.get("gameOutcome", {}).get("lastPeriodType")
+            period = game.get("periodDescriptor", {}).get("periodType")
+            opponent = "awayTeam" if side == "homeTeam" else "homeTeam"
+            shootout_winner = (
+                (outcome == "SO" or (outcome is None and period == "SO"))
+                and team_goals == game[opponent]["score"] + 1
+            )
+            expected_goals = team_goals - int(shootout_winner)
+            if goals_scored != expected_goals:
                 raise RuntimeError(f"Box score goal sum mismatch: {game_id}/{side} {goals_scored}/{team_goals}")
             for p in skaters:
                 if p["points"] != p["goals"] + p["assists"]:
