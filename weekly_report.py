@@ -429,6 +429,10 @@ def completed_player_labels(players, logs):
 def matchup_player_html(label):
     name, sep, stats = label.rpartition(" (")
     if not sep:
+        for icon in ("🩼","🪑"):
+            if " "+icon in label:
+                name, status = label.split(" "+icon,1)
+                return "<strong>"+h(name)+"</strong> "+h(icon+status)
         return "<strong>"+stat_text(label)+"</strong>"
     return "<strong>"+h(name)+"</strong> "+stat_text("("+stats)
 
@@ -755,8 +759,12 @@ def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
         injuries=str(sum(bool(board_now.get(p["playerId"],{}).get("injury")) and noninjury_status(board_now.get(p["playerId"],{}).get("injury")) is None for p in personal_players)) if pool["end"]==str(last) else "N/A"
         out+=section("Your Players")+table(["Points","Goals","Assists"],[[Markup(f"<strong>{goals+assists}</strong>"),goals,assists]])+ (subheading("Scoring Pace vs Earlier Season")+table(["Interval","Pts/GP","Change"],pace_rows)+note("Points per player-game vs preceding season.") if pace_rows else "")+para(f"Injured players: {injuries} of {len(personal_players)}")
     labels=completed_player_labels(personal_players,logs)
+    personal_names={p["playerId"]:p["name"] for p in personal_players}
+    for absence in pool.get("playerBoard",{}).get("absenceRecords",[]):
+        if absence["playerId"] in personal_names and str(first)<=absence["date"]<=str(last):
+            labels[(absence["gameId"],absence["team"])].append(personal_names[absence["playerId"]]+" "+absence["icon"]+" "+absence["code"])
     out+=section("Around the NHL")
-    if personalize: out+=note("Game stats: (G-A)")
+    if personalize: out+=note("Game stats: (G-A); 🩼 injury; 🪑 absence (UNK: reason unknown).")
     for d in dates(first,last):
         out+=subheading(f"{d:%A}")
         out+=render_results(slate[d],labels)
