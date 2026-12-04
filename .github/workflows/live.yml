@@ -60,7 +60,6 @@ jobs:
       - name: Test absence eligibility
         run: python3 -m unittest discover -s tests -p test_absence_eligibility.py
       - name: Refresh aliases and validate scoring
-        if: ${{ !contains(github.event.head_commit.message, '[absence-only]') }}
         run: python3 scripts/refresh.py "$RUNNER_TEMP/scores.json"
       - name: Independent absence backfill
         if: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[absence-only]') }}
