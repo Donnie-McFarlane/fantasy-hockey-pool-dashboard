@@ -378,7 +378,8 @@ def season_player_label(name, games, cutoff, injured=False):
     eligible=[g for g in games if g["gameDate"]<=str(cutoff)]
     goals=sum(int(g["goals"]) for g in eligible)
     assists=sum(int(g["assists"]) for g in eligible)
-    return f"{name} ({goals}-{assists})"+("*" if injured else "")
+    status = injured.strip() if isinstance(injured, str) else ""
+    return f"{name} ({goals}-{assists})"+((" 🩼"+(" "+status if status else "")) if injured else "")
 
 
 def completed_player_labels(players, logs):
@@ -427,14 +428,14 @@ def render_results(games, player_labels=None):
             + away_text + '</span></div>' + suffix
         )
         background = "#f4f6f8" if index % 2 else "#fff"
-        cell_style = f"padding:5px 2px;vertical-align:middle;border-bottom:1px solid #e4e9ed;background:{background};color:#000;"
+        cell_style = f"padding:5px 2px;vertical-align:top;border-bottom:1px solid #e4e9ed;background:{background};color:#000;"
         out += (
             '<tr>'
-            + f'<td style="{cell_style}width:40%;text-align:right;white-space:nowrap">'
+            + f'<td style="{cell_style}width:40%;text-align:center;white-space:normal">'
             + trailing_logo(home["abbrev"],home["abbrev"]) + result_player_html(player_labels,g.get("id"),home["abbrev"]) + '</td>'
             + f'<td style="{cell_style}width:20%;text-align:center;white-space:nowrap">'
             + score + '</td>'
-            + f'<td style="{cell_style}width:40%;text-align:left;white-space:nowrap">'
+            + f'<td style="{cell_style}width:40%;text-align:center;white-space:normal">'
             + trailing_logo(away["abbrev"],away["abbrev"]) + result_player_html(player_labels,g.get("id"),away["abbrev"]) + '</td>'
             + '</tr>'
         )
@@ -461,6 +462,29 @@ def box_highlights(g):
                     label=name if len(surnames[surname.casefold()])>1 else surname
                     out.append((label,goals,pts,team))
     return out
+
+def render_upcoming(games, stats, personal_teams):
+    if not games:
+        return para("No NHL games scheduled.")
+    out = '<table role="presentation" style="width:100%;border-collapse:collapse;table-layout:fixed;color:#000">'
+    out += '<tr><th style="width:50%;text-align:center;vertical-align:top">Away</th><th style="width:50%;text-align:center;vertical-align:top">Home</th></tr>'
+    for index, game in enumerate(games):
+        background = "#f4f6f8" if index % 2 else "#fff"
+        out += "<tr>"
+        for side in ("awayTeam", "homeTeam"):
+            team = game[side]["abbrev"]
+            pts, rank, record = stats.get(team, ("N/A",)*3)
+            pts = f"{pts} pts" if isinstance(pts, int) else "N/A"
+            out += f'<td valign="top" align="center" style="width:50%;padding:5px 2px;vertical-align:top;text-align:center;border-bottom:1px solid #e4e9ed;background:{background};color:#000">'
+            out += trailing_logo(team, team)
+            out += '<div style="font-size:13px;line-height:18px;color:#000">' + stat_text(f"{pts} | {rank} | {record}") + '</div>'
+            names = sorted(personal_teams.get(team, []))
+            if names:
+                out += '<div style="font-size:15px;line-height:1.4;color:#173b55;font-weight:600;padding-top:3px;white-space:normal">' + "<br>".join(stat_text(n) for n in names) + '</div>'
+            out += "</td>"
+        out += "</tr>"
+    return out + "</table>"
+
 
 def team_stats(day, teams):
     standings=fetch(API+f"standings/{day}")["standings"]
@@ -721,22 +745,11 @@ def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
             ident=p["playerId"]; info=board.get(ident,{})
             old=[g for g in logs[ident] if g["gameDate"]<=str(last)]
             team=(info.get("team") if pool["end"]==str(last) else None) or (max(old,key=lambda g:g["gameDate"]).get("teamAbbrev") if old else None) or draft[str(ident)][2]
-            personal_teams[team].append(season_player_label(p["name"],logs[ident],last,bool(info.get("injury")) and (format_test or pool["end"]==str(last))))
+            personal_teams[team].append(season_player_label(p["name"],logs[ident],last,info.get("injury") if (format_test or pool["end"]==str(last)) else False))
         out+=note("Season stats: (G-A)")
-    first_matchup=True
     for d in upcoming:
-        out+=f'<h4 style="font-size:15px;text-align:center;color:#35586f;margin:14px 0 5px">{d:%A}</h4>'
-        if not slate[d]: out+=para("No NHL games scheduled.")
-        for g in slate[d]:
-            rows=[]
-            for side in ("awayTeam","homeTeam"):
-                team=g[side]["abbrev"]
-                text=trailing_logo(team,team)+(" @" if side=="awayTeam" else "")
-                if personal_teams.get(team):
-                    text+='<div style="font-size:15px;line-height:1.4;color:#173b55;font-weight:600;padding:3px 0 2px 8px">'+ "<br>".join(stat_text(n) for n in sorted(personal_teams[team]))+"</div>"
-                rows.append((Markup(text),*stats.get(team,("N/A",)*3)))
-            out+=table(["Matchup","Pts","Rank","Last 5"],rows,compact_header=not first_matchup)
-            first_matchup=False
+        out+=subheading(f"{d:%A}")
+        out+=render_upcoming(slate[d],stats,personal_teams)
     out+=f"<p><a href='{DASHBOARD}'>View the full Batspool2027 dashboard.</a></p>"
     out+="</div>"
     return SUBJECTS[day.weekday()]+" | Batspool2027", "<html><body style='font-family:Arial,Helvetica,sans-serif;font-size:15px;font-variant-numeric:tabular-nums;line-height:22px;color:#223140;max-width:660px;margin:auto;padding:12px 12px'>"+out+"</body></html>"
