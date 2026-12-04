@@ -1,6 +1,8 @@
 """Retrospective, pool-only availability records. Never infer a specific cause."""
 import datetime as dt
 import re
+import json
+from pathlib import Path
 import subprocess
 import unicodedata
 from html.parser import HTMLParser
@@ -74,10 +76,43 @@ def current_report(end, rows):
     parser.feed(raw)
     return parse_report(parser.lines,rows)
 
+def load_ledger():
+    data=json.loads((Path(__file__).resolve().parents[1]/"data"/"roster_transactions.json").read_text())
+    if data["schemaVersion"]!=1: raise ValueError("Unsupported roster ledger")
+    for pid, intervals in data["players"].items():
+        if not pid.isdigit(): raise ValueError("Invalid player ID")
+        last=None
+        for entry in intervals:
+            start=dt.date.fromisoformat(entry["from"])
+            end=dt.date.fromisoformat(entry["through"])
+            if start>end or (last is not None and start<=last): raise ValueError("Overlapping or invalid eligibility intervals")
+            if type(entry["eligible"]) is not bool or not entry["source"] or not re.fullmatch(r"[A-Z]{3}",entry["team"]): raise ValueError("Invalid eligibility evidence")
+            last=end
+    return data["players"]
+
+def verified_state(ledger,pid,day):
+    return next((e for e in ledger.get(str(pid),[]) if e["from"]<=day<=e["through"]),None)
+
+def eligible_team(ledger,pid,day,team,row,old,previous,end,reported):
+    verified=verified_state(ledger,pid,day)
+    if verified is not None:
+        return verified["eligible"] and verified["team"]==team
+    # A dated report can corroborate an injured player outside the active roster,
+    # but never overrides a verified transaction or a conflicting team snapshot.
+    adjacent=day==end and previous.get("end")==str(dt.date.fromisoformat(day)-dt.timedelta(days=1))
+    same=old.get(pid,{}).get("team")==team==row["team"]
+    active=old.get(pid,{}).get("activeRoster") is True and row.get("activeRoster") is True
+    return adjacent and same and (active or (pid in reported and reported[pid][0]=="🩼"))
+
 def update(pool, rows, logs, fetch, previous):
     end=pool["end"]
+    ledger=load_ledger()
+    exceptions=[]
     old={r["id"]:r for r in previous.get("rows",[])}
     records={ (r["playerId"],r["gameId"]):dict(r) for r in previous.get("absenceRecords",[]) if r["playerId"] in logs}
+    for key,record in list(records.items()):
+        state=verified_state(ledger,record["playerId"],record["date"])
+        if state is not None and (not state["eligible"] or state["team"]!=record["team"]): del records[key]
     # Revisit recent dates; historical team assignment requires corroboration.
     days=[str(dt.date.fromisoformat(end)-dt.timedelta(days=i)) for i in range(7)]
     by_id={r["id"]:r for r in rows}
@@ -111,17 +146,16 @@ def update(pool, rows, logs, fetch, previous):
                     if pid in dressed or any(a["gameId"]==gid for a in appearances):
                         records.pop(key,None)
                         continue
-                    before=[a for a in appearances if a["gameDate"]<day]
-                    after=[a for a in appearances if a["gameDate"]>day]
-                    prior=max(before,key=lambda a:a["gameDate"],default={})
-                    following=min(after,key=lambda a:a["gameDate"],default={})
-                    # Require bracketing appearances or a dated previous/current team snapshot.
-                    bracket=prior.get("teamAbbrev")==team==following.get("teamAbbrev")
-                    recent=day==end and previous.get("end")==str(dt.date.fromisoformat(day)-dt.timedelta(days=1)) and old.get(pid,{}).get("team")==team==row["team"] and row.get("activeRoster",False)
-                    if not (bracket or recent or key in records): continue
+                    recent=eligible_team(ledger,pid,day,team,row,old,previous,end,reported)
+                    state=verified_state(ledger,pid,day)
+                    if state is not None and not recent: continue
+                    if not recent and key not in records:
+                        if day==end and team==row["team"]:
+                            exceptions.append(dict(playerId=pid,date=day,team=team,gameId=gid,reason="Eligibility not established"))
+                        continue
                     if key in records and records[key]["team"]!=team: continue
                     icon,code="🪑","UNK"
-                    if recent and row.get("injury") and old.get(pid,{}).get("injury")==row["injury"]:
+                    if day==end and recent and row.get("injury") and old.get(pid,{}).get("injury")==row["injury"]:
                         icon,code=designation(row["injury"])
                     reason=code
                     source="ESPN adjacent snapshots" if code!="UNK" else "NHL boxscore"
@@ -134,5 +168,9 @@ def update(pool, rows, logs, fetch, previous):
                         records[key]=dict(playerId=pid,gameId=gid,date=day,team=team,icon=icon,code=code,reason=reason,source=source)
     for row in rows:
         pid=row["id"]
+        if old.get(pid) and (old[pid].get("team")!=row["team"] or old[pid].get("activeRoster")!=row.get("activeRoster")):
+            exceptions.append(dict(playerId=pid,date=end,team=row["team"],reason="Team or active roster changed"))
+        row["eligibilityReview"]=[e for e in exceptions if e["playerId"]==pid]
         row["absences"]=episodes([r for r in records.values() if r["playerId"]==pid],{a["gameDate"] for a in logs[pid]})
+    print("Roster eligibility review:",json.dumps(exceptions,separators=(",",":")),flush=True)
     return sorted(records.values(),key=lambda r:(r["date"],r["gameId"],r["playerId"]))
