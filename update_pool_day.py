@@ -93,29 +93,65 @@ def boxscore_rows(date: dt.date, drafted_ids: set[int]) -> list[dict]:
         game = fetch_json(f"https://api-web.nhle.com/v1/gamecenter/{game_id}/boxscore")
         if game.get("id") != game_id or game.get("gameState") not in ("FINAL", "OFF"):
             raise RuntimeError(f"Unfinalized or wrong box score: {game_id}")
-        for side in ("homeTeam", "awayTeam"):
-            skaters = [p for group in ("forwards", "defense") for p in game["playerByGameStats"][side][group]]
-            if len({p["playerId"] for p in skaters}) != len(skaters):
-                raise RuntimeError(f"Duplicate skater in box score {game_id} {side}")
-            goals_scored = sum(p["goals"] for p in skaters)
-            team_goals = game[side]["score"]
-            outcome = game.get("gameOutcome", {}).get("lastPeriodType")
-            period = game.get("periodDescriptor", {}).get("periodType")
-            opponent = "awayTeam" if side == "homeTeam" else "homeTeam"
-            shootout_winner = (
-                (outcome == "SO" or (outcome is None and period == "SO"))
-                and team_goals == game[opponent]["score"] + 1
-            )
-            expected_goals = team_goals - int(shootout_winner)
-            if goals_scored != expected_goals:
-                raise RuntimeError(f"Box score goal sum mismatch: {game_id}/{side} {goals_scored}/{team_goals}")
-            for p in skaters:
-                if p["points"] != p["goals"] + p["assists"]:
+        # Reconcile discrepancies against official goal events, including goalie goals.
+        sides = ("homeTeam", "awayTeam")
+        players = {}
+        for side in sides:
+            group = game["playerByGameStats"][side]
+            players[side] = [p for role in ("forwards", "defense", "goalies") for p in group.get(role, [])]
+            if len({p["playerId"] for p in players[side]}) != len(players[side]):
+                raise RuntimeError(f"Duplicate player in box score {game_id}/{side}")
+        outcome = game.get("gameOutcome", {}).get("lastPeriodType") or game.get("periodDescriptor", {}).get("periodType")
+        expected = {side: game[side]["score"] - int(outcome == "SO" and game[side]["score"] > game["awayTeam" if side == "homeTeam" else "homeTeam"]["score"]) for side in sides}
+        if any(sum(p.get("goals", 0) for p in players[side]) != expected[side] for side in sides):
+            pbp = fetch_json(f"https://api-web.nhle.com/v1/gamecenter/{game_id}/play-by-play")
+            if pbp.get("id") != game_id or pbp.get("gameState") not in ("FINAL", "OFF"):
+                raise RuntimeError(f"Wrong or unfinished play-by-play: {game_id}")
+            if any(pbp[side]["score"] != game[side]["score"] for side in sides):
+                raise RuntimeError(f"Official final scores disagree: {game_id}")
+            if not isinstance(pbp.get("plays"), list):
+                raise RuntimeError(f"Missing play-by-play events: {game_id}")
+            outcome = pbp.get("gameOutcome", {}).get("lastPeriodType") or pbp.get("periodDescriptor", {}).get("periodType") or outcome
+            counts = {side: 0 for side in sides}
+            totals = {}
+            owners = {game[side]["id"]: side for side in sides}
+            membership = {p["playerId"]: side for side in sides for p in players[side]}
+            seen_events = set()
+            for event in pbp["plays"]:
+                if event.get("typeDescKey") != "goal" or event.get("periodDescriptor", {}).get("periodType") == "SO":
+                    continue
+                event_id = event["eventId"]
+                if event_id in seen_events:
+                    raise RuntimeError(f"Duplicate goal event: {game_id}/{event_id}")
+                seen_events.add(event_id)
+                details = event["details"]
+                side = owners[details["eventOwnerTeamId"]]
+                counts[side] += 1
+                ids = [details["scoringPlayerId"]] + [details[k] for k in ("assist1PlayerId", "assist2PlayerId") if details.get(k)]
+                if len(set(ids)) != len(ids) or any(membership.get(pid) != side for pid in ids):
+                    raise RuntimeError(f"Invalid goal attribution: {game_id}/{event_id}")
+                for i, pid in enumerate(ids):
+                    totals.setdefault(pid, [0, 0])[int(i > 0)] += 1
+            expected = {side: game[side]["score"] - int(outcome == "SO" and game[side]["score"] > game["awayTeam" if side == "homeTeam" else "homeTeam"]["score"]) for side in sides}
+            if counts != expected:
+                raise RuntimeError(f"Play-by-play goal totals disagree with final score: {game_id}: {counts}/{expected}")
+            for side in sides:
+                for p in players[side]:
+                    g, a = totals.get(p["playerId"], (0, 0))
+                    if (g, a) != (p.get("goals", 0), p.get("assists", 0)):
+                        print(f"Official goal-event reconciliation: {game_id}/{p['playerId']}", flush=True)
+                    p.update(goals=g, assists=a, points=g+a)
+            print(f"Verified official play-by-play reconciliation: {game_id}", flush=True)
+        for side in sides:
+            for p in players[side]:
+                g, a = p.get("goals", 0), p.get("assists", 0)
+                points = p.get("points", g+a)
+                if points != g+a:
                     raise RuntimeError(f"Goal/assist mismatch: {game_id}/{p['playerId']}")
                 if p["playerId"] in drafted_ids:
                     rows.append({"playerId": p["playerId"], "gameId": game_id,
-                                 "gameDate": date.isoformat(), "goals": p["goals"],
-                                 "assists": p["assists"], "points": p["points"]})
+                                 "gameDate": date.isoformat(), "goals": g,
+                                 "assists": a, "points": points})
         print(f"Verified final NHL box score: {game_id}", flush=True)
     return rows
 
