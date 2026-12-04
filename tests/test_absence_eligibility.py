@@ -22,3 +22,16 @@ class EligibilityTests(unittest.TestCase):
         records=[dict(date=d,gameId=i,code="IR",reason="knee",icon="🩼") for i,d in enumerate(["2026-11-01","2026-11-05"])]
         self.assertEqual(episodes(records,{"2026-11-02","2026-11-03"})[0]["games"],2)
         self.assertEqual(len(episodes(records,{"2026-11-02","2026-11-03","2026-11-04"})),2)
+
+    def test_unknown_range(self):
+        records=[dict(date=d,gameId=i,code="UNK",reason="UNK",icon="🪑") for i,d in enumerate(["2026-11-01","2026-11-05"])]
+        result=episodes(records,set())
+        self.assertEqual(len(result),1)
+        self.assertEqual(result[0]["games"],2)
+        self.assertEqual(result[0]["lastDate"],"2026-11-05")
+    def test_report_parser(self):
+        from absence_history import parse_report
+        rows=[dict(id=1,name="Zach Hyman"),dict(id=2,name="Connor Bedard")]
+        result=parse_report(["Injured: Zach Hyman (upper body), Connor Bedard (shoulder surgery)"],rows)
+        self.assertEqual(result[1],("🩼","INJ","upper body"))
+        self.assertEqual(result[2][0],"🩼")
