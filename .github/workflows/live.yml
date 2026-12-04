@@ -57,6 +57,8 @@ jobs:
             git worktree add --detach "$RUNNER_TEMP/live-state" HEAD
             git -C "$RUNNER_TEMP/live-state" switch --orphan live-state
           fi
+      - name: Test absence eligibility
+        run: python3 -m unittest discover -s tests -p test_absence_eligibility.py
       - name: Refresh aliases and validate scoring
         run: python3 scripts/refresh.py "$RUNNER_TEMP/scores.json"
       - name: Install Wrangler
