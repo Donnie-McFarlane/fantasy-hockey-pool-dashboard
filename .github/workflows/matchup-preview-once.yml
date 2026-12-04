@@ -87,3 +87,5 @@ jobs:
           if [[ -f "$RUNNER_TEMP/scores.json" ]]; then shred -u "$RUNNER_TEMP/scores.json" || true; fi
 
 # Trigger with updated regression tests.
+
+# December 4 historical absence personalized preview.
