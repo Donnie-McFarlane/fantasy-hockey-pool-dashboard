@@ -11,6 +11,7 @@ on:
     branches: [main]
     paths: ['.github/workflows/live.yml']
   workflow_dispatch:
+  # Watchdog recovery 2026-12-05
   # Manual recovery is also available through a marked workflow-file commit.
 permissions:
   contents: write
