@@ -48,6 +48,11 @@ jobs:
           PY
       - uses: actions/checkout@v4
         if: steps.timing.outputs.send != 'false'
+      - name: Log runtime versions
+        if: steps.timing.outputs.send != 'false'
+        run: |
+          python3 --version
+          gpg --version | head -n 1
       - name: Validate Python syntax
         if: steps.timing.outputs.send != 'false'
         run: |
@@ -73,6 +78,7 @@ jobs:
         run: |
           if [[ ! -f logo-preview/MTL.png ]]; then
             python3 -m pip install pillow cairosvg
+            python3 -c 'from importlib.metadata import version; print("Pillow", version("Pillow")); print("CairoSVG", version("CairoSVG"))'
             python3 scripts/trim_logos.py
           fi
       - name: Calculate and send report
