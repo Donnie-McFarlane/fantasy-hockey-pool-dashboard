@@ -194,6 +194,41 @@ The dashboard and newsletter run in the cloud; no personal computer or phone nee
 </details>
 
 
+## System architecture
+
+The dashboard and optional newsletter share a validated scoring checkpoint. The diagram shows how the external services fit together, without exposing private configuration.
+
+```mermaid
+flowchart TD
+    A[Official pool and draft records] --> B[Aliased seed data]
+    B --> D[GitHub Actions refresh]
+    C[NHL API] --> D
+    D --> E[Encrypted scoring checkpoint]
+    D --> F[Private dashboard build]
+    F --> G[Cloudflare Pages]
+    H[Zero Trust access policy] --> G
+    G --> P[Authorized pool participants]
+    D -->|Successful refresh| I[GitHub Actions report workflow]
+    E --> I
+    C --> I
+    I --> J[Gmail personalized drafts]
+    J --> K[Scheduled ChatGPT delivery]
+    K --> L[Newsletter subscribers]
+    M[ChatGPT monitoring and recovery] -.-> D
+    M -.-> J
+    M -.-> K
+    L -->|Optional unsubscribe| N[Tally form]
+    N --> O[Administrator notification]
+    O --> Q[Manual subscriber-list update]
+    Q --> I
+```
+
+- **Dashboard:** GitHub Actions refreshes NHL statistics, validates scoring, saves the encrypted checkpoint and publishes the private dashboard behind Cloudflare Access.
+- **Newsletter:** the report workflow uses the checkpoint and NHL data to generate individually addressed Gmail drafts; separately configured ChatGPT tasks handle delivery and verification.
+- **Administration:** dashboard access and newsletter subscriptions are independent. Tally collects unsubscribe requests and notifies the administrator, who manually updates the subscriber list.
+
+Real participant identities, email addresses and credentials remain in private configuration, not in public repository documentation.
+
 ## Appendix · Managing dashboard access and newsletter subscriptions
 
 <details>
