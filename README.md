@@ -129,6 +129,27 @@ The bundled Apache ECharts library is distributed under the [Apache License 2.0]
 Run `python3 render_chart.py --output _site` and open `_site/index.html`.
 
 <details>
+<summary>First-time setup checklist (private pool and optional newsletter)</summary>
+
+The local demo needs no external accounts or credentials. To reproduce the automated private deployment, complete the following in order:
+
+- [ ] **Pool data:** obtain the season, opening date, scoring rules, rosters, NHL player IDs and draft rounds from the official pool or draft records. Adapt the seed dataset (`data/demo.json`), scoring configuration, benchmarks and season-specific settings. Use aliases in public data; keep the real-name mapping private.
+- [ ] **GitHub:** create or fork a repository, enable Actions and create the `live` environment. Configure the secrets listed below. Allow the refresh workflow to maintain its encrypted `live-state` checkpoint. Keep a secure backup of the encryption key.
+- [ ] **Cloudflare:** create a Pages project and Zero Trust organization. Enable email one-time PIN authentication, restrict the Access policy to authorized addresses, and protect production and preview deployments. Create a scoped API token with the permissions below; record the account ID. Update the deployment project and host references in the workflow, Access verification script and report generator for your own project. Verify protection before deploying real names.
+- [ ] **Gmail (newsletter only):** designate an administrator-controlled Gmail account, enable two-step verification, create a Google App Password if supported by the account, and configure the sender and app-password secrets below. Use this mailbox for draft generation, delivery and replies. Check that IMAP and SMTP authentication work. A dedicated pool mailbox is recommended but not required.
+- [ ] **Subscriptions (newsletter only):** configure the private recipient map and active subscriber list with consenting recipients. Keep secure copies outside GitHub; stored secret values cannot be retrieved. See the administration appendix below.
+- [ ] **Tally (newsletter only):** create a free account with an administrator-controlled email address. Publish an unsubscribe form with a required receiving email address, optional multi-select reasons including a custom Other response, and a confirmation advising that removal may take up to 72 hours. Enable owner email notifications and verify they reach the administrator. Replace the unsubscribe URL in `weekly_report.py` with the new form URL. Removal remains manual; a paid plan is not needed for default notifications.
+- [ ] **ChatGPT (scheduled delivery and monitoring):** connect GitHub and the same sending Gmail account to an eligible ChatGPT account, authorize the needed repository and mailbox actions, and configure the separate scheduled tasks: daily refresh watchdog at 6:00 a.m.; newsletter delivery at 7:30 a.m. and delivery verification at 7:35 a.m. on Wednesday, Friday and Sunday (all Toronto time). The watchdog should verify the latest refresh and checkpoint, report success or failure, and attempt safe recovery when authorized. The delivery task should send only validated, current, individually addressed report drafts, avoid duplicates and report failures; the verification task should check sent messages and flag incomplete or unverifiable delivery. Configure notifications and test access to both connected services. These tasks are not installed automatically by cloning the repository.
+- [ ] **Validate and activate:** run the dashboard refresh and verify scoring, the encrypted checkpoint and authorized/unauthorized access. Test a sender-only newsletter preview and a test unsubscribe submission before enabling normal delivery. Ensure the sender is mapped to a contestant if using personalized previews. Set `LIVE_ENABLED` to `true` after verification.
+
+The NHL API is used for daily scoring and does not currently require a separately configured API key in this project. This is a season-specific implementation, not a one-click installer: review hard-coded season, pool branding, links, deployment targets and roster assumptions before adapting it to another pool.
+
+**Privacy:** never include participant names, personal email addresses, private mappings, authentication tokens, credentials or decrypted pool data in public documentation, commits, screenshots, logs or artifacts. Use placeholders and aliases, and keep only relevant project-maintainer contact information public. Review staged changes before committing.
+
+</details>
+
+
+<details>
 <summary>Live deployment setup</summary>
 
 Both builds use the same template and renderer. The live workflow refreshes NHL scoring and deploys to the existing Cloudflare Pages project behind Access. Real contestant names are applied during the live render.
@@ -222,7 +243,7 @@ GitHub does not reveal existing secret values. Keep a secure private copy of bot
 
 **Remove a subscriber or process an unsubscribe request**
 
-1. The recipient can use the Unsubscribe link in the newsletter. The [unsubscribe form](https://tally.so/r/kbyEJr) requests the receiving address and optional feedback, and advises that removal may take up to 72 hours. Owner email notifications are enabled in Tally; submissions can also be reviewed in the form owner's Tally workspace.
+1. The recipient can use the Unsubscribe link in the newsletter. The configured unsubscribe form requests the receiving address and optional feedback, and advises that removal may take up to 72 hours. Owner email notifications are enabled in Tally; submissions can also be reviewed in the form owner's Tally workspace.
 2. Confirm the requested address against the private subscriber list. Process the request within 72 hours.
 3. Edit `WEEKLY_RECIPIENTS` in the `live` environment and replace its value with the full list of remaining subscribers. For example, removing the third fictitious subscriber leaves:
 
