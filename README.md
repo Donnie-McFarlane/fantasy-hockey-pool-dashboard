@@ -194,6 +194,23 @@ The dashboard and newsletter run in the cloud; no personal computer or phone nee
 </details>
 
 
+## Runtime environment and compatibility
+
+Configured versions (December 2026):
+
+| Component | Version or interface |
+| --- | --- |
+| GitHub Actions | `ubuntu-latest`; Checkout v4; Setup Node v4 |
+| Public demo deployment | Configure Pages v5; Upload Pages Artifact v3; Deploy Pages v4 |
+| Node.js / Cloudflare Wrangler | 22.x / 4.x |
+| Python / GnuPG | Runner-provided Python 3 and GnuPG |
+| Apache ECharts | 6.0.0 (bundled) |
+| Optional logo processing | Pillow and CairoSVG (unpinned) |
+| NHL data | NHL Web API v1 |
+| Email | Gmail IMAP and SMTP over TLS; App Password |
+
+See the [dashboard](.github/workflows/live.yml), [demo](.github/workflows/demo.yml) and [newsletter](.github/workflows/weekly.yml) workflows for current configuration. Runtime versions are recorded in Actions logs; runner images, patch versions and unpinned packages can change. Cloudflare Access, Gmail, ChatGPT and Tally are hosted services whose interfaces may change independently. Configured versions are not a guarantee of compatibility.
+
 ## System architecture
 
 The dashboard and optional newsletter share a validated scoring checkpoint. The diagram shows how the external services fit together, without exposing private configuration.
