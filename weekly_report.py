@@ -806,7 +806,7 @@ def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
         "<br>Built specifically for our pool, with detailed analysis, interactive charts, tables and visuals beyond the official standings.</p>"
         f"<p style='margin:0 0 12px'><a href='{POOL_URL}'>Official pool standings on PickupHockey</a></p>"
         "<p style='font-size:13px;color:#587084;margin:0;line-height:1.4'>"
-        "To unsubscribe from these reports, simply reply to this email with Unsubscribe.</p></div>"
+        "<a href='https://tally.so/r/kbyEJr'>Unsubscribe</a> from these reports.</p></div>"
     )
     out+="</div>"
     return SUBJECTS[day.weekday()]+" | Batspool2027", "<html><body style='font-family:Arial,Helvetica,sans-serif;font-size:15px;font-variant-numeric:tabular-nums;line-height:22px;color:#223140;max-width:660px;margin:auto;padding:12px 12px'>"+out+"</body></html>"
@@ -898,7 +898,7 @@ def deliver(args,day,subject,body,recipients,mid):
         "Explore the new Batspool2027 dashboard: "+DASHBOARD+"\n"
         "Detailed analysis, interactive charts, tables and visuals beyond the official standings.\n"
         "Official pool standings on PickupHockey: "+POOL_URL+"\n\n"
-        "To unsubscribe from these reports, simply reply to this email with Unsubscribe."
+        "Unsubscribe from these reports: https://tally.so/r/kbyEJr"
     )
     msg.add_alternative(body,subtype="html")
     html_part=msg.get_payload()[-1]
