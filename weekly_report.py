@@ -22,7 +22,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from scripts.player_board import fetch
-from render_chart import live_names, relabel
+from render_chart import POOL_URL, live_names, relabel
 
 TZ = ZoneInfo("America/Toronto")
 SENDER = os.environ.get("WEEKLY_SENDER", "")
@@ -800,7 +800,14 @@ def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
     for d in upcoming:
         out+=subheading(f"{d:%A}")
         out+=render_upcoming(slate[d],stats,personal_teams)
-    out+=f"<p><a href='{DASHBOARD}'>View the full Batspool2027 dashboard.</a></p>"
+    out+=(
+        "<div style='border-top:1px solid #e4e9ed;margin-top:24px;padding-top:14px'>"
+        f"<p style='margin:0 0 10px'><a href='{DASHBOARD}'><strong>Explore the new Batspool2027 dashboard</strong></a>"
+        "<br>Built specifically for our pool, with detailed analysis, interactive charts, tables and visuals beyond the official standings.</p>"
+        f"<p style='margin:0 0 12px'><a href='{POOL_URL}'>Official pool standings on PickupHockey</a></p>"
+        "<p style='font-size:13px;color:#587084;margin:0;line-height:1.4'>"
+        "To unsubscribe from these reports, simply reply to this email with Unsubscribe.</p></div>"
+    )
     out+="</div>"
     return SUBJECTS[day.weekday()]+" | Batspool2027", "<html><body style='font-family:Arial,Helvetica,sans-serif;font-size:15px;font-variant-numeric:tabular-nums;line-height:22px;color:#223140;max-width:660px;margin:auto;padding:12px 12px'>"+out+"</body></html>"
 
@@ -885,7 +892,14 @@ def deliver(args,day,subject,body,recipients,mid):
             return
     msg=EmailMessage()
     msg["From"]=SENDER; msg["To"]=", ".join(recipients); msg["Subject"]=subject; msg["Message-ID"]=mid
-    msg.set_content("View the HTML report in your email client: "+DASHBOARD)
+    msg["Reply-To"]=SENDER
+    msg.set_content(
+        "View the HTML report in your email client.\n\n"
+        "Explore the new Batspool2027 dashboard: "+DASHBOARD+"\n"
+        "Detailed analysis, interactive charts, tables and visuals beyond the official standings.\n"
+        "Official pool standings on PickupHockey: "+POOL_URL+"\n\n"
+        "To unsubscribe from these reports, simply reply to this email with Unsubscribe."
+    )
     msg.add_alternative(body,subtype="html")
     html_part=msg.get_payload()[-1]
     for team in sorted(set(re.findall(r"cid:([A-Z]{2,4})_trimmed\.png",body))):
