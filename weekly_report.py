@@ -16,6 +16,7 @@ import re
 import smtplib
 import ssl
 import subprocess
+import time
 from email.message import EmailMessage
 from email.utils import make_msgid
 from pathlib import Path
@@ -833,10 +834,50 @@ def recipient_message_id(day, recipient):
     return f"<batspool-{day}-recipient-{digest}@gmail.com>"
 
 
+def sent_message_exists(password, message_id):
+    with imaplib.IMAP4_SSL("imap.gmail.com", timeout=30) as imap:
+        imap.login(SENDER, password)
+        status, _ = imap.select('"[Gmail]/Sent Mail"', readonly=True)
+        if status != "OK":
+            raise RuntimeError("Cannot open Gmail Sent Mail")
+        status, data = imap.search(None, "HEADER", "Message-ID", message_id)
+        if status != "OK":
+            raise RuntimeError("Cannot verify prior delivery")
+        return bool(data[0])
+
+
+def send_production_reports(args, pool, day, mapping):
+    password = os.environ["GMAIL_APP_PASSWORD"]
+    pending = []
+    for recipient, contestant in sorted(mapping.items()):
+        message_id = recipient_message_id(day, recipient)
+        if not sent_message_exists(password, message_id):
+            pending.append((recipient, contestant, message_id))
+
+    print(f"Production newsletter {day}: {len(mapping)} expected, "
+          f"{len(mapping) - len(pending)} already in Gmail Sent")
+    reports = [
+        (recipient, message_id, *build_report(pool, day, personalize=contestant))
+        for recipient, contestant, message_id in pending
+    ]
+    failures = 0
+    for recipient, message_id, subject, body in reports:
+        try:
+            deliver(args, day, subject, body, (recipient,), message_id)
+        except (OSError, imaplib.IMAP4.error, RuntimeError) as error:
+            failures += 1
+            print(f"::warning::Individual report could not be confirmed ({type(error).__name__})")
+    print(f"Production newsletter {day}: {len(mapping) - failures}/{len(mapping)} confirmed in Gmail Sent")
+    if failures:
+        raise RuntimeError("Delivery incomplete; retry checks Gmail Sent before sending")
+
+
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--checkpoint",required=True,type=Path)
     parser.add_argument("--report-date",type=dt.date.fromisoformat)
+    parser.add_argument("--delivery-day", type=dt.date.fromisoformat,
+                        help="Toronto report date for an automated production run")
     parser.add_argument("--send",action="store_true")
     parser.add_argument("--draft",action="store_true")
     parser.add_argument("--diagnostic",action="store_true")
@@ -847,22 +888,35 @@ def main():
     args=parser.parse_args()
     if args.diagnostic and (not args.format_test or args.draft): parser.error("Diagnostic requires sender-only format test")
     if args.personalize and not args.format_test: parser.error("--personalize requires --format-test")
+    if args.delivery_day and (not args.send or args.draft or args.report_date or args.format_test or args.test):
+        parser.error("--delivery-day requires a current production send")
     now=dt.datetime.now(TZ)
+    if args.delivery_day and (now.date() != args.delivery_day or now.weekday() not in SUBJECTS
+                              or now.time() < dt.time(7, 30)):
+        print(f"Production newsletter {args.delivery_day}: delivery deferred outside the eligible report day or time")
+        return
     pool=json.loads(args.checkpoint.read_text())
     day=args.report_date or now.date()
     if (args.test or args.format_test) and not args.report_date:
         day=dt.date.fromisoformat(pool["end"])+DAY
         while day.weekday() not in SUBJECTS: day-=DAY
+    production = (args.send or args.draft) and not args.format_test
+    if production and (pool["end"] != str(day - DAY) or pool.get("playerBoard", {}).get("injuryDate") != str(day)):
+        if args.delivery_day:
+            print(f"Production newsletter {day}: delivery deferred until scoring and injuries are current")
+            return
+        raise ValueError("Report checkpoint or injury data not current")
     pool=relabel(pool,live_names(pool))
-    if (args.send or args.draft) and not args.format_test:
+    if production:
         try:
             names={c["name"] for c in pool["contestants"]}
             mapping=subscribed_recipients(json.loads(os.environ["REPORT_RECIPIENT_MAP"]), RECIPIENTS, names)
         except (KeyError, ValueError, TypeError):
             raise ValueError("Invalid private recipient configuration") from None
         if args.test: raise ValueError("Use sender-only format test")
-        if pool["end"]!=str(day-DAY) or pool.get("playerBoard",{}).get("injuryDate")!=str(day):
-            raise ValueError("Report checkpoint or injury data not current")
+        if not args.draft:
+            send_production_reports(args, pool, day, mapping)
+            return
         reports=[(recipient,*build_report(pool,day,personalize=mapping[recipient])) for recipient in sorted(mapping)]
         for recipient,subject,body in reports:
             deliver(args,day,subject,body,(recipient,),recipient_message_id(day,recipient))
@@ -880,16 +934,14 @@ def main():
 
 def deliver(args,day,subject,body,recipients,mid):
     password=os.environ["GMAIL_APP_PASSWORD"]
-    if not args.draft and not args.test and not args.format_test and not args.report_date and not (dt.time(7, 30) <= dt.datetime.now(TZ).time() < dt.time(8, 30)): raise ValueError("Outside 7:30–8:30 a.m. Toronto delivery window")
-    with imaplib.IMAP4_SSL("imap.gmail.com",timeout=30) as imap:
-        imap.login(SENDER,password)
-        status,_=imap.select('"[Gmail]/Sent Mail"',readonly=True)
-        if status!="OK": raise RuntimeError("Cannot verify prior delivery")
-        status,data=imap.search(None,"HEADER","Message-ID",mid)
-        if status!="OK": raise RuntimeError("Cannot verify prior delivery")
-        if data[0] and not args.test and not args.format_test:
-            print("Report already sent; skipping")
-            return
+    now = dt.datetime.now(TZ)
+    if args.delivery_day and now.date() != day:
+        raise RuntimeError("Toronto report date changed during the run")
+    if not (args.draft or args.test or args.format_test or args.report_date) and now.time() < dt.time(7, 30):
+        raise RuntimeError("Production delivery starts at 7:30 a.m. Toronto time")
+    if not (args.test or args.format_test) and sent_message_exists(password, mid):
+        print("Report already sent; skipping")
+        return
     msg=EmailMessage()
     msg["From"]=SENDER; msg["To"]=", ".join(recipients); msg["Subject"]=subject; msg["Message-ID"]=mid
     msg["Reply-To"]=SENDER
@@ -920,11 +972,21 @@ def deliver(args,day,subject,body,recipients,mid):
             if status!="OK": raise RuntimeError("Draft creation failed")
         print("Report draft created")
         return
-    with smtplib.SMTP_SSL("smtp.gmail.com",465,context=ssl.create_default_context(),timeout=30) as smtp:
-        smtp.login(SENDER,password)
-        refused=smtp.send_message(msg,to_addrs=recipients)
+    try:
+        with smtplib.SMTP_SSL("smtp.gmail.com",465,context=ssl.create_default_context(),timeout=30) as smtp:
+            smtp.login(SENDER,password)
+            refused=smtp.send_message(msg,to_addrs=recipients)
+    except OSError as error:
+        raise RuntimeError(f"Gmail SMTP send returned {type(error).__name__}; check Sent before retrying") from None
         if refused: raise RuntimeError("One or more recipients rejected")
     print("Email accepted by Gmail SMTP")
+    for delay in (0, 2, 5, 10):
+        if delay:
+            time.sleep(delay)
+        if sent_message_exists(password, mid):
+            print("Email confirmed in Gmail Sent")
+            return
+    raise RuntimeError("Gmail accepted the message but it is not yet visible in Sent")
 
 if __name__=="__main__":
     main()

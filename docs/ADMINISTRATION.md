@@ -42,7 +42,7 @@ GitHub does not reveal existing secret values. Keep a secure private copy of bot
    ```
 
 4. Select **Update secret**. Each update replaces the entire value; it does not append to it.
-5. Make changes before the morning report workflow prepares its drafts. The new subscriber should receive their personalized report on the next Wednesday, Friday or Sunday at the normal delivery time. No manual send or dashboard redeployment is required. If drafts have already been prepared, the change may not take effect until the following report cycle.
+5. Make changes before the next report workflow starts. The updated list applies to subsequent runs. A run already in progress may have loaded the previous list.
 
 **Remove a subscriber or process an unsubscribe request**
 
@@ -55,17 +55,17 @@ GitHub does not reveal existing secret values. Keep a secure private copy of bot
    ```
 
 4. Save the secret and update the private copy. Leave `REPORT_RECIPIENT_MAP` and Cloudflare access unchanged unless separately requested.
-5. Check the sending Gmail account for any already-prepared Batspool draft or scheduled message addressed to the departing subscriber and cancel that message if applicable. Do not disturb other recipients' messages. Changing the secret does not retroactively remove existing drafts.
-6. If removing the last subscriber, disable newsletter delivery rather than leaving an empty list while the report workflow remains active: the current validator requires at least one subscriber. Disable the report workflow and pause the separate scheduled send and delivery-check tasks as appropriate; leave the dashboard refresh enabled.
+5. Check whether a production report run is already in progress. If urgent removal is required, cancel that run before it sends the message. Copies already sent cannot be recalled. If the mailbox contains a draft or scheduled message from the previous delivery setup, cancel only the affected copy.
+6. If removing the last subscriber, disable the report workflow and pause the delivery verification task. Leave the dashboard refresh and its watchdog enabled.
 
 **Check the configuration without sending email**
 
-Review the Cloudflare policy directly and compare the private address book and subscriber list with the intended membership. GitHub displays secret names and update metadata, not their values. No dedicated read-only secret audit is currently implemented. Do not trigger the report workflow merely to inspect the list: its preview modes send email and its production mode prepares drafts.
+Review the Cloudflare policy directly and compare the private address book and subscriber list with the intended membership. GitHub displays secret names and update metadata, not their values. No dedicated read-only secret audit is currently implemented. Do not trigger the report workflow merely to inspect the list: its preview modes send email and its production mode sends to current subscribers.
 
 
 
 ## Routine monitoring and troubleshooting
 
-- **Dashboard:** the refresh watchdog runs daily at 6:00 a.m. Toronto time. Check the [refresh workflow](../.github/workflows/live.yml) for scoring, checkpoint or deployment failures; confirm Access protection before publishing. A manual refresh can trigger newsletter draft preparation on report days.
-- **Newsletter:** delivery and verification tasks run Wednesday, Friday and Sunday at 7:30 and 7:35 a.m. Toronto time. Check the [report workflow](../.github/workflows/weekly.yml), current checkpoint, Gmail drafts and Sent Mail, and the scheduled tasks before retrying. Avoid duplicate or unintended sends; preview modes send to the sender only.
+- **Dashboard:** the refresh watchdog runs daily at 5:15 a.m. Toronto time. Check the [refresh workflow](../.github/workflows/live.yml) for scoring, checkpoint or deployment failures. The watchdog triggers recovery if no current refresh has succeeded or is active. A successful recovery at or after 7:30 a.m. on a report day also triggers delivery.
+- **Newsletter:** [GitHub Actions](../.github/workflows/weekly.yml) sends through Gmail starting at 7:30 a.m. Toronto time on Wednesday, Friday and Sunday. The read-only verification task checks Gmail Sent and the workflow's expected and confirmed counts at 8:30 a.m. If delivery is incomplete, check the latest refresh and newsletter logs for a stale checkpoint, a deferred run, or a Gmail error. Scheduled retries at 9:10 and 11:10 a.m. continue after the alert. For an immediate same-day retry after 7:30 a.m., run the workflow in `full` mode. The Sent Mail check skips copies already delivered.
 - **Compatibility:** consult the [runtime reference](SETUP.md#runtime-environment-and-compatibility) and Actions logs. Do not disclose private data or credentials in troubleshooting records.

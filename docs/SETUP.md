@@ -13,10 +13,10 @@ The local demo needs no external accounts or credentials. To reproduce the autom
 - [ ] **Pool data:** obtain the season, opening date, scoring rules, rosters, NHL player IDs and draft rounds from the official pool or draft records. Adapt the seed dataset (`data/demo.json`), scoring configuration, benchmarks and season-specific settings. Use aliases in public data; keep the real-name mapping private.
 - [ ] **GitHub:** create or fork a repository, enable Actions and create the `live` environment. Configure the secrets listed below. Allow the refresh workflow to maintain its encrypted `live-state` checkpoint. Keep a secure backup of the encryption key.
 - [ ] **Cloudflare:** create a Pages project and Zero Trust organization. Enable email one-time PIN authentication, restrict the Access policy to authorized addresses, and protect production and preview deployments. Create a scoped API token with the permissions below; record the account ID. Update the deployment project and host references in the workflow, Access verification script and report generator for your own project. Verify protection before deploying real names.
-- [ ] **Gmail (newsletter only):** designate an administrator-controlled Gmail account, enable two-step verification, create a Google App Password if supported by the account, and configure the sender and app-password secrets below. Use this mailbox for draft generation, delivery and replies. Check that IMAP and SMTP authentication work. A dedicated pool mailbox is recommended but not required.
+- [ ] **Gmail (newsletter only):** designate an administrator-controlled Gmail account, enable two-step verification, create a Google App Password if supported by the account, and configure the sender and app-password secrets below. Use this mailbox for SMTP delivery, Sent Mail checks over IMAP, and replies. Check that IMAP and SMTP authentication work. A dedicated pool mailbox is recommended but not required.
 - [ ] **Subscriptions (newsletter only):** configure the private recipient map and active subscriber list with consenting recipients. Keep secure copies outside GitHub; stored secret values cannot be retrieved. See [Administration](ADMINISTRATION.md).
 - [ ] **Tally (newsletter only):** create a free account with an administrator-controlled email address. Publish an unsubscribe form with a required receiving email address, optional multi-select reasons including a custom Other response, and a confirmation advising that removal may take up to 72 hours. Enable owner email notifications and verify they reach the administrator. Replace the unsubscribe URL in `weekly_report.py` with the new form URL. Removal remains manual; a paid plan is not needed for default notifications.
-- [ ] **ChatGPT (scheduled delivery and monitoring):** connect GitHub and the same sending Gmail account to an eligible ChatGPT account, authorize the needed repository and mailbox actions, and configure the separate scheduled tasks: daily refresh watchdog at 6:00 a.m.; newsletter delivery at 7:30 a.m. and delivery verification at 7:35 a.m. on Wednesday, Friday and Sunday (all Toronto time). The watchdog should verify the latest refresh and checkpoint, report success or failure, and attempt safe recovery when authorized. The delivery task should send only validated, current, individually addressed report drafts, avoid duplicates and report failures; the verification task should check sent messages and flag incomplete or unverifiable delivery. Configure notifications and test access to both connected services. These tasks are not installed automatically by cloning the repository.
+- [ ] **ChatGPT (monitoring and recovery):** connect GitHub and the sending Gmail account. Configure a daily refresh watchdog at 5:15 a.m. and a newsletter delivery check at 8:30 a.m. on Wednesday, Friday and Sunday, all Toronto time. The watchdog checks publication and the encrypted checkpoint. It triggers recovery when no current refresh has succeeded or is active. The delivery check compares the current workflow's confirmed and expected counts with Gmail Sent and reports missing or unverifiable copies. These tasks are configured separately from the repository. Pause any previous scheduled Gmail sender when switching to direct delivery.
 - [ ] **Validate and activate:** run the dashboard refresh and verify scoring, the encrypted checkpoint and authorized/unauthorized access. Test a sender-only newsletter preview and a test unsubscribe submission before enabling normal delivery. Ensure the sender is mapped to a contestant if using personalized previews. Set `LIVE_ENABLED` to `true` after verification.
 
 The NHL API is used for daily scoring and does not currently require a separately configured API key in this project. This is a season-specific implementation, not a one-click installer: review hard-coded season, pool branding, links, deployment targets and roster assumptions before adapting it to another pool.
@@ -40,7 +40,7 @@ Run **Refresh private DonniesPool dashboard** manually to verify the first deplo
 
 ## Personalized newsletter setup
 
-The newsletter uses the same live scoring checkpoint as the dashboard. After a successful refresh on Wednesday, Friday or Sunday, [the report workflow](../.github/workflows/weekly.yml) validates the scoring and injury dates, runs the regression tests, and prepares an individual HTML email for each active subscriber.
+The newsletter uses the live scoring checkpoint saved after the private dashboard deployment and Access checks. On Wednesday, Friday and Sunday, [the report workflow](../.github/workflows/weekly.yml) validates scoring through yesterday and today's injury data, runs the regression tests, and sends an individual HTML email to each active subscriber through Gmail SMTP.
 
 Add these additional secrets to the same `live` environment:
 
@@ -51,9 +51,9 @@ Add these additional secrets to the same `live` environment:
 
 Use fictitious addresses and names when documenting or testing configuration publicly. Keep real names, addresses and credentials in secrets.
 
-The workflow saves production reports as Gmail drafts using IMAP. For the active pool, scheduled ChatGPT tasks send the validated drafts at 7:30 a.m. Toronto time and check delivery at 7:35 a.m. These tasks are configured separately from this repository and require an authorized Gmail connection; a repository clone alone does not configure them. Recipient-specific message identifiers help prevent duplicate drafts and sends. The delivery check flags problems and any inability to independently verify the complete subscriber list.
+All times are Toronto time. GitHub schedules the first send attempt for 7:30 a.m. and retries at 7:50, 8:15, 9:10 and 11:10 a.m. A successful dashboard refresh at or after 7:30 also triggers delivery. An earlier refresh leaves delivery to the first scheduled attempt. If the checkpoint is stale, the workflow defers delivery until a later run has fresh data. Scheduled attempts require `LIVE_ENABLED=true`. The workflow checks Gmail Sent for a stable report-date and recipient Message-ID before each send, confirms new messages in Sent, and logs counts without addresses. A retry skips copies already in Sent.
 
-Run **Send Batspool report** manually in `format-test` or `personalized-preview` mode to send a sender-only preview. The latter uses the sender's contestant mapping. Direct Python SMTP delivery is also supported; ordinary direct production sends without an explicit report date are restricted to 7:30–8:30 a.m. Toronto time. That restriction does not govern delivery through the separately scheduled Gmail tasks.
+Run **Send Batspool report** manually in `format-test` or `personalized-preview` mode for a sender-only preview. The latter uses the sender's contestant mapping. The `report_date` input applies to previews. Choose `full` to retry today's production report on a report day from 7:30 a.m. onward. The 8:30 a.m. verification task alerts on incomplete delivery while automatic retries continue.
 
 Run the report tests locally with:
 
@@ -98,11 +98,11 @@ flowchart TD
     D -->|Successful refresh| I[GitHub Actions report workflow]
     E --> I
     C --> I
-    I --> J[Gmail personalized drafts]
-    J --> K[Scheduled ChatGPT delivery]
-    K --> L[Newsletter subscribers]
+    I --> J[Gmail SMTP]
+    J --> L[Newsletter subscribers]
+    J --> K[Gmail Sent Mail]
     M[ChatGPT monitoring and recovery] -.-> D
-    M -.-> J
+    M -.-> I
     M -.-> K
     L -->|Optional unsubscribe| N[Tally form]
     N --> O[Administrator notification]
@@ -111,7 +111,7 @@ flowchart TD
 ```
 
 - **Dashboard:** GitHub Actions refreshes NHL statistics, validates scoring, saves the encrypted checkpoint and publishes the private dashboard behind Cloudflare Access.
-- **Newsletter:** the report workflow uses the checkpoint and NHL data to generate individually addressed Gmail drafts; separately configured ChatGPT tasks handle delivery and verification.
+- **Newsletter:** the report workflow uses the checkpoint and NHL data to send and confirm individually addressed reports through Gmail. A separate ChatGPT task checks delivery.
 - **Administration:** dashboard access and newsletter subscriptions are independent. Tally collects unsubscribe requests and notifies the administrator, who manually updates the subscriber list.
 
 Real participant identities, email addresses and credentials remain in private configuration, not in public repository documentation.

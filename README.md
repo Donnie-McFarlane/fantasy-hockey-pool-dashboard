@@ -40,7 +40,7 @@ Can't check the dashboard every day? The active pool also has a personalized new
 - **Looking ahead.** Compare how many players each contestant has scheduled to play, with injury indicators. See upcoming matchups, team standings points, divisional ranks and last-five records, plus season goal and assist totals for your players on those teams.
 - **Made for your inbox.** Compact tables, NHL team logos and a link straight back to the private dashboard. Reports are individually addressed, rather than sent to a shared mailing list.
 
-The reports are prepared after the morning dashboard refresh, with delivery targeted for **7:30 a.m. Toronto time**. The newsletter is available to subscribed participants in the private pool; the public demo does not expose subscriber details.
+The reports send automatically starting at **7:30 a.m. Toronto time**, or after the dashboard refresh if it finishes later. The newsletter is available to subscribed participants in the private pool; the public demo does not expose subscriber details.
 
 ## Desktop and mobile screenshots
 

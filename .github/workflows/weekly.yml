@@ -4,10 +4,17 @@ on:
     workflows: [Refresh private DonniesPool dashboard]
     types: [completed]
     branches: [main]
+  schedule:
+    - cron: '30,50 7 * * 0,3,5'
+      timezone: America/Toronto
+    - cron: '15 8 * * 0,3,5'
+      timezone: America/Toronto
+    - cron: '10 9,11 * * 0,3,5'
+      timezone: America/Toronto
   workflow_dispatch:
     inputs:
       report_mode:
-        description: Send a scheduled report or a formatting preview (including aligned matchup columns)
+        description: Retry today's production report or send a sender-only preview
         required: true
         default: test
         type: choice
@@ -17,7 +24,7 @@ on:
           - personalized-preview
           - full
       report_date:
-        description: Optional historical report date (YYYY-MM-DD)
+        description: Optional historical date for sender-only previews (YYYY-MM-DD)
         required: false
         type: string
 permissions:
@@ -27,7 +34,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   email:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'))
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') || (github.event_name == 'schedule' && vars.LIVE_ENABLED == 'true'))
     runs-on: ubuntu-latest
     timeout-minutes: 40
     environment: live
@@ -42,9 +49,13 @@ jobs:
           import os
           from zoneinfo import ZoneInfo
           now = dt.datetime.now(ZoneInfo("America/Toronto"))
-          eligible = now.weekday() in (2, 4, 6) or os.environ.get("PREVIEW") == "true"
+          preview = os.environ.get("PREVIEW") == "true"
+          eligible = preview or (now.weekday() in (2, 4, 6) and now.time() >= dt.time(7, 30))
+          if not eligible:
+              print("Delivery deferred until the next eligible report run")
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
               output.write("send=" + str(eligible).lower() + "\n")
+              output.write("day=" + now.date().isoformat() + "\n")
           PY
       - uses: actions/checkout@v4
         if: steps.timing.outputs.send != 'false'
@@ -93,6 +104,7 @@ jobs:
           REPORT_DATE: ${{ inputs.report_date }}
           REPORT_MODE: ${{ inputs.report_mode }}
           EVENT_NAME: ${{ github.event_name }}
+          DELIVERY_DAY: ${{ steps.timing.outputs.day }}
         run: |
           if [[ "$EVENT_NAME" == "workflow_dispatch" && "$REPORT_MODE" != "full" ]]; then
             args=(--format-test --send)
@@ -102,7 +114,7 @@ jobs:
             fi
             python3 weekly_report.py --checkpoint "$RUNNER_TEMP/scores.json" "${args[@]}"
           else
-            python3 weekly_report.py --checkpoint "$RUNNER_TEMP/scores.json" --draft
+            python3 weekly_report.py --checkpoint "$RUNNER_TEMP/scores.json" --send --delivery-day "$DELIVERY_DAY"
           fi
       - name: Remove local decrypted scoring state
         if: always()

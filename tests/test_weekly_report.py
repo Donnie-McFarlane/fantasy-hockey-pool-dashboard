@@ -1,6 +1,7 @@
 """Regression tests for shared Wednesday/Friday/Sunday email formatting."""
 import os
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import weekly_report as wr
@@ -394,6 +395,64 @@ class RecipientSubscriptions(unittest.TestCase):
             self.assertNotEqual(first, wr.recipient_message_id("2026-12-02", "b@example.invalid"))
             self.assertNotEqual(first, wr.recipient_message_id("2026-12-04", "a@example.invalid"))
             self.assertNotIn("a@example.invalid", first)
+
+
+class ProductionDelivery(unittest.TestCase):
+    day = wr.dt.date(2026, 12, 11)
+    recipients = {"a@example.invalid": "A", "b@example.invalid": "B"}
+
+    @patch.dict(os.environ, {"GMAIL_APP_PASSWORD": "test", "LIVE_STATE_KEY": "test"})
+    def test_retry_renders_and_sends_only_missing_recipient(self):
+        with patch.object(wr, "sent_message_exists", side_effect=[True, False]), \
+                patch.object(wr, "build_report", return_value=("Report", "<p>Test</p>")) as render, \
+                patch.object(wr, "deliver") as deliver:
+            wr.send_production_reports(None, {}, self.day, self.recipients)
+        render.assert_called_once_with({}, self.day, personalize="B")
+        deliver.assert_called_once_with(None, self.day, "Report", "<p>Test</p>",
+                                        ("b@example.invalid",),
+                                        wr.recipient_message_id(self.day, "b@example.invalid"))
+
+    @patch.dict(os.environ, {"GMAIL_APP_PASSWORD": "test", "LIVE_STATE_KEY": "test"})
+    def test_delivery_failure_does_not_block_other_recipients(self):
+        with patch.object(wr, "sent_message_exists", return_value=False), \
+                patch.object(wr, "build_report", return_value=("Report", "<p>Test</p>")), \
+                patch.object(wr, "deliver", side_effect=[RuntimeError("Temporary failure"), None]) as deliver:
+            with self.assertRaisesRegex(RuntimeError, "Delivery incomplete"):
+                wr.send_production_reports(None, {}, self.day, self.recipients)
+        self.assertEqual(deliver.call_count, 2)
+
+    @patch.dict(os.environ, {"GMAIL_APP_PASSWORD": "test"})
+    def test_late_send_and_sent_confirmation(self):
+        args = SimpleNamespace(delivery_day=self.day, draft=False, test=False,
+                               format_test=False, report_date=None)
+        late = wr.dt.datetime(2026, 12, 11, 10, 15, tzinfo=wr.TZ)
+        with patch.object(wr.dt, "datetime", wraps=wr.dt.datetime) as clock, \
+                patch.object(wr, "sent_message_exists", side_effect=[False, False, True]), \
+                patch.object(wr.smtplib, "SMTP_SSL") as smtp, \
+                patch.object(wr.time, "sleep") as sleep:
+            clock.now.return_value = late
+            connection = smtp.return_value.__enter__.return_value
+            connection.send_message.return_value = {}
+            wr.deliver(args, self.day, "Report", "<p>Test</p>", ("a@example.invalid",), "<test@example.invalid>")
+        connection.send_message.assert_called_once()
+        sleep.assert_called_once_with(2)
+
+    def test_early_and_stale_runs_do_not_send(self):
+        early = wr.dt.datetime(2026, 12, 11, 7, 29, tzinfo=wr.TZ)
+        late = wr.dt.datetime(2026, 12, 11, 9, 15, tzinfo=wr.TZ)
+        argv = ["weekly_report.py", "--checkpoint", "scores.json", "--send",
+                "--delivery-day", self.day.isoformat()]
+        with patch("sys.argv", argv), patch.object(wr.dt, "datetime", wraps=wr.dt.datetime) as clock, \
+                patch.object(wr.Path, "read_text", return_value='{"end": "2026-12-09"}') as read, \
+                patch.object(wr, "relabel", side_effect=lambda pool, names: pool), \
+                patch.object(wr, "live_names", return_value=[]), \
+                patch.object(wr, "send_production_reports") as send:
+            clock.now.return_value = early
+            wr.main()
+            read.assert_not_called()
+            clock.now.return_value = late
+            wr.main()
+        send.assert_not_called()
 
 
 if __name__ == "__main__":
