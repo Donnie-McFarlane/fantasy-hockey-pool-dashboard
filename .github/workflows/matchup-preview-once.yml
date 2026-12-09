@@ -67,20 +67,9 @@ jobs:
           REPORT_RECIPIENT_MAP: ${{ secrets.REPORT_RECIPIENT_MAP }}
           WEEKLY_RECIPIENTS: ${{ secrets.WEEKLY_RECIPIENTS }}
           CONTESTANT_NAMES: ${{ secrets.CONTESTANT_NAMES }}
-          REPORT_DATE: ${{ inputs.report_date }}
-          REPORT_MODE: personalized-preview
-          EVENT_NAME: ${{ github.event_name }}
         run: |
-          if [[ "$REPORT_MODE" == "personalized-preview" ]]; then
-            args=(--format-test --send)
-            if [[ -n "$REPORT_DATE" ]]; then args+=(--report-date "$REPORT_DATE"); fi
-            if [[ "$REPORT_MODE" == "personalized-preview" ]]; then
-              args+=(--personalize "$(python3 -c 'import os,json; print(json.loads(os.environ["REPORT_RECIPIENT_MAP"])[os.environ["WEEKLY_SENDER"]])')")
-            fi
-            python3 weekly_report.py --checkpoint "$RUNNER_TEMP/scores.json" "${args[@]}"
-          else
-            python3 weekly_report.py --checkpoint "$RUNNER_TEMP/scores.json" --draft
-          fi
+          contestant="$(python3 -c 'import os,json; print(json.loads(os.environ["REPORT_RECIPIENT_MAP"])[os.environ["WEEKLY_SENDER"]])')"
+          python3 weekly_report.py --checkpoint "$RUNNER_TEMP/scores.json" --format-test --send --personalize "$contestant"
       - name: Remove local decrypted scoring state
         if: always()
         run: |
@@ -91,3 +80,5 @@ jobs:
 # December 4 historical absence personalized preview.
 
 # December 4 post-enrichment personalized preview.
+
+# Verify Gmail SMTP and Sent Mail confirmation after the December 9 delivery cutover.
