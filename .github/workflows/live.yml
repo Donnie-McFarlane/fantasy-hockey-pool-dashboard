@@ -1,12 +1,10 @@
 name: Refresh private DonniesPool dashboard
 on:
   schedule:
-    # UTC triggers avoid timezone-specific scheduling issues and top-of-hour load.
-    # 03:07, 03:37, 04:17, 05:17 EST; one hour later in EDT.
+    # Independent ChatGPT checks at 04:15 and 05:15 Toronto are primary.
+    # Native fallback: 03:07 and 06:17 EST (04:07 and 07:17 EDT).
     - cron: '7 8 * * *'
-    - cron: '37 8 * * *'
-    - cron: '17 9 * * *'
-    - cron: '17 10 * * *'
+    - cron: '17 11 * * *'
   push:
     branches: [main]
     paths: ['.github/workflows/live.yml']
