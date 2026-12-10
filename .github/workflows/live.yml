@@ -1,14 +1,22 @@
 name: Refresh private DonniesPool dashboard
 on:
   schedule:
-    # Independent ChatGPT checks at 04:15 and 05:15 Toronto are primary.
-    # Native fallback: 03:07 and 06:17 EST (04:07 and 07:17 EDT).
+    # 14-day latency experiment: previous evening 17:07/21:17, then 01:00/03:07/06:17 Toronto (EST).
+    # Fixed UTC times; EDT is one hour later. Automatic runs before 03:00 local or after today's publication skip.
+    - cron: '7 22 * * *'
+    - cron: '17 2 * * *'
+    - cron: '0 6 * * *'
     - cron: '7 8 * * *'
     - cron: '17 11 * * *'
   push:
     branches: [main]
     paths: ['.github/workflows/live.yml']
   workflow_dispatch:
+    inputs:
+      override_refresh:
+        description: Rebuild even if early or already published (validation still required)
+        type: boolean
+        default: false
   # Watchdog recovery 2026-12-10
   # Manual recovery is also available through a marked workflow-file commit.
 permissions:
@@ -24,16 +32,69 @@ jobs:
     environment: live
     steps:
       - uses: actions/checkout@v4
+      - name: Determine refresh eligibility
+        id: gate
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          CRON_EXPR: ${{ github.event.schedule }}
+          OVERRIDE: ${{ (github.event_name == 'workflow_dispatch' && inputs.override_refresh) || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[override-refresh]') || contains(github.event.head_commit.message, '[absence-only]'))) }}
+        run: |
+          python3 - <<'PY'
+          import datetime as dt
+          import json
+          import os
+          import subprocess
+          from zoneinfo import ZoneInfo
+          now = dt.datetime.now(ZoneInfo("America/Toronto"))
+          day = now.date().isoformat()
+          cutoff = min(now.date() - dt.timedelta(days=1), dt.date(2027, 4, 10)).isoformat()
+          override = os.environ.get("OVERRIDE", "").lower() == "true"
+          cron = os.environ.get("CRON_EXPR", "")
+          telemetry = {"event": os.environ["EVENT_NAME"], "cron_utc": cron, "actual_toronto": now.isoformat(), "run_id": os.environ["GITHUB_RUN_ID"], "override": override}
+          if cron:
+              minute, hour, *_ = cron.split()
+              utc = now.astimezone(dt.timezone.utc)
+              nominal = utc.replace(hour=int(hour), minute=int(minute), second=0, microsecond=0)
+              if nominal > utc:
+                  nominal -= dt.timedelta(days=1)
+              telemetry["latest_nominal_utc"] = nominal.isoformat()
+              telemetry["estimated_latency_seconds"] = round((utc - nominal).total_seconds())
+          reason = "eligible"
+          if not override and now.time() < dt.time(3):
+              reason = "premature"
+          if reason == "eligible" and not override:
+              # A failed fetch must not masquerade as a missing marker.
+              ref = "refs/heads/live-state"
+              check = subprocess.run(["git", "ls-remote", "--exit-code", "--heads", "origin", ref], capture_output=True, text=True)
+              if check.returncode == 0:
+                  subprocess.run(["git", "fetch", "origin", ref + ":refs/remotes/origin/live-state"], check=True)
+                  exists = subprocess.run(["git", "cat-file", "-e", "origin/live-state:refresh-status.json"], capture_output=True)
+                  if exists.returncode == 0:
+                      marker = json.loads(subprocess.check_output(["git", "show", "origin/live-state:refresh-status.json"], text=True))
+                      if marker.get("date") == day and marker.get("through") == cutoff:
+                          reason = "already-published"
+              elif check.returncode != 2:
+                  raise RuntimeError("Could not verify live-state reference")
+          telemetry["decision"] = reason
+          print("Refresh scheduling telemetry: " + json.dumps(telemetry, sort_keys=True))
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              output.write("run=" + str(reason == "eligible").lower() + "\n")
+              output.write("day=" + day + "\n")
+              output.write("through=" + cutoff + "\n")
+          PY
       - uses: actions/setup-node@v4
+        if: steps.gate.outputs.run == 'true'
         with:
           node-version: '22'
       - name: Log runtime versions
+        if: steps.gate.outputs.run == 'true'
         run: |
           python3 --version
           node --version
           npm --version
           gpg --version | head -n 1
       - name: Check configuration
+        if: steps.gate.outputs.run == 'true'
         env:
           CONTESTANT_NAMES: ${{ secrets.CONTESTANT_NAMES }}
           LIVE_STATE_KEY: ${{ secrets.LIVE_STATE_KEY }}
@@ -44,6 +105,7 @@ jobs:
             if [[ -z "${!key}" ]]; then echo "::error::Missing live environment secret $key"; exit 1; fi
           done
       - name: Restore scoring checkpoint
+        if: steps.gate.outputs.run == 'true'
         env:
           LIVE_STATE_KEY: ${{ secrets.LIVE_STATE_KEY }}
         run: |
@@ -63,37 +125,45 @@ jobs:
             git -C "$RUNNER_TEMP/live-state" switch --orphan live-state
           fi
       - name: Test absence eligibility
+        if: steps.gate.outputs.run == 'true'
         run: python3 -m unittest discover -s tests -p test_absence_eligibility.py
       - name: Refresh aliases and validate scoring
+        if: steps.gate.outputs.run == 'true'
         run: python3 scripts/refresh.py "$RUNNER_TEMP/scores.json"
       - name: Independent absence backfill
-        if: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[absence-only]') }}
+        if: ${{ steps.gate.outputs.run == 'true' && github.event_name == 'push' && contains(github.event.head_commit.message, '[absence-only]') }}
         run: python3 scripts/backfill_absences.py "$RUNNER_TEMP/scores.json"
       - name: Install Wrangler
+        if: steps.gate.outputs.run == 'true'
         run: |
           npm install --no-save --ignore-scripts wrangler@4
           npx --no-install wrangler --version
       - name: Verify production and preview protection
+        if: steps.gate.outputs.run == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: python3 scripts/verify_access.py
       - name: Render private dashboard
+        if: steps.gate.outputs.run == 'true'
         env:
           CONTESTANT_NAMES: ${{ secrets.CONTESTANT_NAMES }}
         run: python3 render_chart.py --live --data "$RUNNER_TEMP/scores.json" --output "$RUNNER_TEMP/private-site"
       - name: Deploy to the existing protected Cloudflare project
+        if: steps.gate.outputs.run == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           WRANGLER_SEND_METRICS: 'false'
         run: npx --no-install wrangler pages deploy "$RUNNER_TEMP/private-site" --project-name batspool2027-private --branch main --commit-dirty=true
       - name: Verify Access after deployment
+        if: steps.gate.outputs.run == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: python3 scripts/verify_access.py
       - name: Save encrypted checkpoint
+        if: steps.gate.outputs.run == 'true'
         env:
           LIVE_STATE_KEY: ${{ secrets.LIVE_STATE_KEY }}
         working-directory: ${{ runner.temp }}/live-state
@@ -102,7 +172,23 @@ jobs:
             --cipher-algo AES256 --output scores.json.gpg "$RUNNER_TEMP/scores.json" <<< "$LIVE_STATE_KEY"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add scores.json.gpg
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          import datetime as dt
+          from zoneinfo import ZoneInfo
+          now = dt.datetime.now(ZoneInfo("America/Toronto"))
+          day = "${{ steps.gate.outputs.day }}"
+          through = "${{ steps.gate.outputs.through }}"
+          data = json.loads((Path(os.environ["RUNNER_TEMP"]) / "scores.json").read_text())
+          if now.date().isoformat() != day or data.get("end") != through:
+              raise RuntimeError("Checkpoint date did not match today's expected completed scoring date")
+          marker = {"date": day, "through": through, "run_id": os.environ["GITHUB_RUN_ID"], "run_attempt": os.environ["GITHUB_RUN_ATTEMPT"], "published_at": now.isoformat()}
+          Path("refresh-status.json").write_text(json.dumps(marker, sort_keys=True) + "\n")
+          print("Verified refresh checkpoint: " + json.dumps(marker, sort_keys=True))
+          PY
+          git add scores.json.gpg refresh-status.json
           git commit -m 'Save encrypted scoring checkpoint'
           git push origin HEAD:refs/heads/live-state
       - name: Remove private build output
