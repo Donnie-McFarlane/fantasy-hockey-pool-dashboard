@@ -22,7 +22,7 @@ The public demo shows a real pool snapshot (with aliases applied, for ego protec
 - **Interactive scoring trends.** Switch between cumulative points and points per day. Compare contestants against a 4.5-points-per-day benchmark, zoom in on a streak, or use the calendar to compare any stretch of the season.
 - **Points and position changes over the same dates.** See who scored the most in your chosen window and who actually gained ground in the standings.
 - **Player leaderboard and draft comparisons.** Sort by season points, last night, the last seven days, or how far a player is above their draft-round average. Filter by contestant, position, draft round, or availability. Expand a player for the scoring breakdown.
-- **Daily refresh for the active pool.** The workflow is scheduled to import completed NHL scoring and publish the updated dashboard each morning.
+- **Daily refresh for the active pool.** Independent morning checks initiate a refresh if needed, with GitHub schedules retained as fallbacks. The workflow imports completed NHL scoring and publishes the updated dashboard.
 
 ## Your hockey pool, straight to your inbox
 
@@ -40,7 +40,7 @@ Can't check the dashboard every day? The active pool also has a personalized new
 - **Looking ahead.** Compare how many players each contestant has scheduled to play, with injury indicators. See upcoming matchups, team standings points, divisional ranks and last-five records, plus season goal and assist totals for your players on those teams.
 - **Made for your inbox.** Compact tables, NHL team logos and a link straight back to the private dashboard. Reports are individually addressed, rather than sent to a shared mailing list.
 
-The reports send automatically starting at **7:30 a.m. Toronto time**, or after the dashboard refresh if it finishes later. The newsletter is available to subscribed participants in the private pool; the public demo does not expose subscriber details.
+The reports send automatically starting at **7:30 a.m. Toronto time**, or after the dashboard refresh if it finishes later. Independent trigger and verification tasks supplement GitHub's fallback schedules. The newsletter is available to subscribed participants in the private pool; the public demo does not expose subscriber details.
 
 ## Desktop and mobile screenshots
 
