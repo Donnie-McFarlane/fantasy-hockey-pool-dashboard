@@ -5,12 +5,14 @@ on:
     types: [completed]
     branches: [main]
   schedule:
-    - cron: '30,50 7 * * 0,3,5'
+    # Native fallback only; independent report-day check initiates marked push if needed.
+    - cron: '37 7 * * 0,3,5'
       timezone: America/Toronto
-    - cron: '15 8 * * 0,3,5'
+    - cron: '10 9 * * 0,3,5'
       timezone: America/Toronto
-    - cron: '10 9,11 * * 0,3,5'
-      timezone: America/Toronto
+  push:
+    branches: [main]
+    paths: ['.github/workflows/weekly.yml']
   workflow_dispatch:
     inputs:
       report_mode:
@@ -34,7 +36,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   email:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') || (github.event_name == 'schedule' && vars.LIVE_ENABLED == 'true'))
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') || (github.event_name == 'schedule' && vars.LIVE_ENABLED == 'true') || (github.event_name == 'push' && vars.LIVE_ENABLED == 'true' && contains(github.event.head_commit.message, '[force-report]')))
     runs-on: ubuntu-latest
     timeout-minutes: 40
     environment: live
