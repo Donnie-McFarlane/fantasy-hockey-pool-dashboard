@@ -16,7 +16,7 @@ The local demo needs no external accounts or credentials. To reproduce the autom
 - [ ] **Gmail (newsletter only):** designate an administrator-controlled Gmail account, enable two-step verification, create a Google App Password if supported by the account, and configure the sender and app-password secrets below. Use this mailbox for SMTP delivery, Sent Mail checks over IMAP, and replies. Check that IMAP and SMTP authentication work. A dedicated pool mailbox is recommended but not required.
 - [ ] **Subscriptions (newsletter only):** configure the private recipient map and active subscriber list with consenting recipients. Keep secure copies outside GitHub; stored secret values cannot be retrieved. See [Administration](ADMINISTRATION.md).
 - [ ] **Tally (newsletter only):** create a free account with an administrator-controlled email address. Publish an unsubscribe form with a required receiving email address, optional multi-select reasons including a custom Other response, and a confirmation advising that removal may take up to 72 hours. Enable owner email notifications and verify they reach the administrator. Replace the unsubscribe URL in `weekly_report.py` with the new form URL. Removal remains manual; a paid plan is not needed for default notifications.
-- [ ] **ChatGPT (monitoring and recovery):** connect GitHub and the sending Gmail account. Configure a daily refresh watchdog at 5:15 a.m. and a newsletter delivery check at 8:30 a.m. on Wednesday, Friday and Sunday, all Toronto time. The watchdog checks publication and the encrypted checkpoint. It triggers recovery when no current refresh has succeeded or is active. The delivery check compares the current workflow's confirmed and expected counts with Gmail Sent and reports missing or unverifiable copies. These tasks are configured separately from the repository. Pause any previous scheduled Gmail sender when switching to direct delivery.
+- [ ] **ChatGPT (monitoring and recovery):** connect GitHub with write access and the sending Gmail account with read access. Configure daily primary refresh (4:15 a.m.) and secondary verification/recovery (5:15 a.m.) tasks, plus report-day trigger (7:30 a.m.) and delivery verification/conditional retry (8:30 a.m.) on Wednesday, Friday and Sunday, all Toronto time. Use the safeguards in [Administration](ADMINISTRATION.md#routine-monitoring-and-troubleshooting). GitHub Actions alone sends production mail; pause any legacy ChatGPT mail-sending tasks. These tasks are configured separately from the repository.
 - [ ] **Validate and activate:** run the dashboard refresh and verify scoring, the encrypted checkpoint and authorized/unauthorized access. Test a sender-only newsletter preview and a test unsubscribe submission before enabling normal delivery. Ensure the sender is mapped to a contestant if using personalized previews. Set `LIVE_ENABLED` to `true` after verification.
 
 The NHL API is used for daily scoring and does not currently require a separately configured API key in this project. This is a season-specific implementation, not a one-click installer: review hard-coded season, pool branding, links, deployment targets and roster assumptions before adapting it to another pool.
@@ -35,7 +35,7 @@ Create a GitHub Actions environment named `live`, restricted to the default bran
 - `CLOUDFLARE_ACCOUNT_ID` identifies that Cloudflare account.
 - `LIVE_STATE_KEY` is a randomly generated encryption passphrase for the scoring checkpoint in the `live-state` branch. Keep a private backup.
 
-Run **Refresh private DonniesPool dashboard** manually to verify the first deployment. Set the repository Actions variable `LIVE_ENABLED` to `true` to enable the daily scheduled refresh. The current workflow has four UTC triggers (08:07, 08:37, 09:17 and 10:17 UTC), corresponding to 3:07–5:17 a.m. EST or 4:07–6:17 a.m. EDT. GitHub's scheduled runs may be delayed.
+Run **Refresh private DonniesPool dashboard** manually to verify the first deployment. Set the repository Actions variable `LIVE_ENABLED` to `true` to enable the daily scheduled refresh. The workflow retains two native UTC fallback triggers (08:07 and 11:17 UTC), corresponding to 3:07 and 6:17 a.m. EST or 4:07 and 7:17 a.m. EDT. Independent Toronto-time checks at 4:15 and 5:15 a.m. initiate a marked `live.yml` push only if necessary. GitHub's native scheduled runs may be delayed.
 
 
 ## Personalized newsletter setup
@@ -51,9 +51,9 @@ Add these additional secrets to the same `live` environment:
 
 Use fictitious addresses and names when documenting or testing configuration publicly. Keep real names, addresses and credentials in secrets.
 
-All times are Toronto time. GitHub schedules the first send attempt for 7:30 a.m. and retries at 7:50, 8:15, 9:10 and 11:10 a.m. A successful dashboard refresh at or after 7:30 also triggers delivery. An earlier refresh leaves delivery to the first scheduled attempt. If the checkpoint is stale, the workflow defers delivery until a later run has fresh data. Scheduled attempts require `LIVE_ENABLED=true`. The workflow checks Gmail Sent for a stable report-date and recipient Message-ID before each send, confirms new messages in Sent, and logs counts without addresses. A retry skips copies already in Sent.
+All times are Toronto time. Independent report-day checks at 7:30 and 8:30 a.m. initiate a marked `weekly.yml` push when fresh data is verified and delivery is missing or incomplete. GitHub retains native fallback attempts at 7:37 and 9:10 a.m. A successful dashboard refresh at or after 7:30 also triggers delivery; an earlier refresh defers to an eligible report trigger. If the checkpoint is stale, the workflow defers delivery until a later run has fresh data. Scheduled and marked-push report attempts require `LIVE_ENABLED=true`. The workflow checks Gmail Sent for a stable report-date and recipient Message-ID before each send, confirms new messages in Sent, and logs counts without addresses. A retry skips copies already in Sent.
 
-Run **Send Batspool report** manually in `format-test` or `personalized-preview` mode for a sender-only preview. The latter uses the sender's contestant mapping. The `report_date` input applies to previews. Choose `full` to retry today's production report on a report day from 7:30 a.m. onward. The 8:30 a.m. verification task alerts on incomplete delivery while automatic retries continue.
+Run **Send Batspool report** manually in `format-test` or `personalized-preview` mode for a sender-only preview. The latter uses the sender's contestant mapping. The `report_date` input applies to previews. Choose `full` to retry today's production report on a report day from 7:30 a.m. onward. The 8:30 a.m. verification task reports delivery status and can conditionally trigger one retry; native fallback and later successful refresh triggers remain available.
 
 Run the report tests locally with:
 
@@ -101,9 +101,11 @@ flowchart TD
     I --> J[Gmail SMTP]
     J --> L[Newsletter subscribers]
     J --> K[Gmail Sent Mail]
-    M[ChatGPT monitoring and recovery] -.-> D
-    M -.-> I
-    M -.-> K
+    S[Native dashboard cron fallbacks] --> D
+    T[Native report cron fallbacks] --> I
+    M[ChatGPT refresh checks 04:15 / 05:15] -.->|Marked force-refresh push| D
+    R[ChatGPT report checks 07:30 / 08:30] -.->|Marked force-report push| I
+    R -.->|Read-only delivery verification| K
     L -->|Optional unsubscribe| N[Tally form]
     N --> O[Administrator notification]
     O --> Q[Manual subscriber-list update]
@@ -111,7 +113,7 @@ flowchart TD
 ```
 
 - **Dashboard:** GitHub Actions refreshes NHL statistics, validates scoring, saves the encrypted checkpoint and publishes the private dashboard behind Cloudflare Access.
-- **Newsletter:** the report workflow uses the checkpoint and NHL data to send and confirm individually addressed reports through Gmail. A separate ChatGPT task checks delivery.
+- **Newsletter:** the report workflow uses the checkpoint and NHL data to send and confirm individually addressed reports through Gmail. Independent report-day tasks initiate delivery if needed and verify Sent Mail; only GitHub Actions sends.
 - **Administration:** dashboard access and newsletter subscriptions are independent. Tally collects unsubscribe requests and notifies the administrator, who manually updates the subscriber list.
 
 Real participant identities, email addresses and credentials remain in private configuration, not in public repository documentation.
