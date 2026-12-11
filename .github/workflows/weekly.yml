@@ -8,7 +8,7 @@ on:
     # Native fallback only; independent report-day check initiates marked push if needed.
     - cron: '37 7 * * 0,3,5'
       timezone: America/Toronto
-    - cron: '10 9 * * 0,3,5'
+    - cron: '45 8 * * 0,3,5'
       timezone: America/Toronto
   push:
     branches: [main]
