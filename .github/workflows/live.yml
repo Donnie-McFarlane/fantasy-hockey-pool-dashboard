@@ -1,7 +1,8 @@
 name: Refresh private DonniesPool dashboard
 on:
   schedule:
-    # 14-day latency experiment: previous evening 17:07/21:17, then 01:00/03:07/06:17 Toronto (EST).
+    # Native backups for the primary 04:07 Toronto ChatGPT trigger and 05:07 retry.
+    # Latency experiment: previous evening 17:07/21:17, then 01:00/03:07/06:17 Toronto (EST).
     # Fixed UTC times; EDT is one hour later. Automatic runs before 03:00 local or after today's publication skip.
     - cron: '7 22 * * *'
     - cron: '17 2 * * *'
