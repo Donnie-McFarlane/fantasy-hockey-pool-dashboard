@@ -132,3 +132,5 @@ Run `python3 render_chart.py --output _site` and open `_site/index.html`.
 
 - [Setup and technical reference](docs/SETUP.md) — first-time setup, deployment, newsletter configuration, runtime versions and system architecture.
 - [Administration](docs/ADMINISTRATION.md) — dashboard access, subscriber management, unsubscribe requests, monitoring and troubleshooting.
+
+- [Scheduled task definitions](docs/BATSPOOL_TASKS.json) — privacy-screened snapshot of active and retired task instructions and schedules.
