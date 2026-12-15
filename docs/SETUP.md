@@ -124,3 +124,7 @@ flowchart TD
 - **Administration:** dashboard access and newsletter subscriptions are independent. Tally collects unsubscribe requests and notifies the administrator, who manually updates the subscriber list.
 
 Real participant identities, email addresses and credentials remain in private configuration, not in public repository documentation.
+
+## Scheduled task definitions and season end
+
+The [privacy-screened task snapshot](BATSPOOL_TASKS.json) records active and retired task prompts and recurrence schedules. Update it whenever task definitions change; exclude private identities, credentials and resource identifiers. Retired tasks are archival only. The daily dashboard operations task remains enabled through April 11, 2027 (inclusive, Toronto time), one day after the currently scheduled April 10 regular-season finale. Recheck the official NHL schedule if the season end changes. This expiration applies to the dashboard ChatGPT task, not the GitHub workflows or other tasks.
