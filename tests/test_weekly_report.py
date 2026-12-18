@@ -421,6 +421,27 @@ class ProductionDelivery(unittest.TestCase):
                 wr.send_production_reports(None, {}, self.day, self.recipients)
         self.assertEqual(deliver.call_count, 2)
 
+    @patch.dict(os.environ, {"GMAIL_APP_PASSWORD": "test", "LIVE_STATE_KEY": "test",
+                             "GITHUB_RUN_ID": "123", "GITHUB_RUN_ATTEMPT": "2"})
+    def test_partial_delivery_status_contains_only_aggregate_evidence(self):
+        import json
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "status.json"
+            args = SimpleNamespace(delivery_status=path)
+            with patch.object(wr, "sent_message_exists", side_effect=[True, False]), \
+                    patch.object(wr, "build_report", return_value=("Report", "<p>Test</p>")), \
+                    patch.object(wr, "deliver", side_effect=RuntimeError("Temporary failure")):
+                with self.assertRaisesRegex(RuntimeError, "Delivery incomplete"):
+                    wr.send_production_reports(args, {"end": "2026-12-10"}, self.day, self.recipients)
+            raw = path.read_text()
+        status = json.loads(raw)
+        self.assertEqual((status["expected"], status["confirmed"], status["sent_this_attempt"]), (2, 1, 0))
+        self.assertEqual((status["run_id"], status["run_attempt"]), ("123", "2"))
+        self.assertNotIn("@example.invalid", raw)
+
     @patch.dict(os.environ, {"GMAIL_APP_PASSWORD": "test"})
     def test_late_send_and_sent_confirmation(self):
         args = SimpleNamespace(delivery_day=self.day, draft=False, test=False,

@@ -30,7 +30,7 @@ on:
         required: false
         type: string
 permissions:
-  contents: read
+  contents: write # Publish aggregate delivery evidence to newsletter-state.
   actions: read # Inspect the upstream publish job; a green refresh skip is not a publication.
 concurrency:
   group: batspool-weekly-email
@@ -46,6 +46,7 @@ jobs:
         id: timing
         env:
           PREVIEW: ${{ github.event_name == 'workflow_dispatch' && inputs.report_mode != 'full' }}
+          LIVE_ENABLED: ${{ vars.LIVE_ENABLED }}
           GH_TOKEN: ${{ github.token }}
         run: |
           python3 - <<'PY'
@@ -56,7 +57,10 @@ jobs:
           from zoneinfo import ZoneInfo
           now = dt.datetime.now(ZoneInfo("America/Toronto"))
           preview = os.environ.get("PREVIEW") == "true"
-          eligible = preview or (now.weekday() in (2, 4, 6) and now.time() >= dt.time(7, 30))
+          eligible = preview or (
+              os.environ["LIVE_ENABLED"] == "true" and now.weekday() in (2, 4, 6)
+              and now.time() >= dt.time(7, 30) and now.date() <= dt.date(2027, 4, 11)
+          )
           if eligible and os.environ["GITHUB_EVENT_NAME"] == "workflow_run":
               with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as source:
                   upstream = json.load(source)["workflow_run"]
@@ -98,13 +102,52 @@ jobs:
           git show origin/live-state:scores.json.gpg > "$RUNNER_TEMP/scores.json.gpg"
           gpg --batch --pinentry-mode loopback --passphrase-fd 0 --decrypt \
             --output "$RUNNER_TEMP/scores.json" "$RUNNER_TEMP/scores.json.gpg" <<< "$LIVE_STATE_KEY"
+      - name: Verify production checkpoint publication
+        id: publication
+        if: steps.timing.outputs.send == 'true' && !(github.event_name == 'workflow_dispatch' && inputs.report_mode != 'full')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DELIVERY_DAY: ${{ steps.timing.outputs.day }}
+        run: |
+          git show origin/live-state:refresh-status.json > "$RUNNER_TEMP/refresh-status.json"
+          python3 - <<'PY'
+          import datetime as dt
+          import json
+          import os
+          import urllib.request
+          from pathlib import Path
+          from zoneinfo import ZoneInfo
+
+          temp = Path(os.environ["RUNNER_TEMP"])
+          marker = json.loads((temp / "refresh-status.json").read_text())
+          day = dt.date.fromisoformat(os.environ["DELIVERY_DAY"])
+          cutoff = min(day - dt.timedelta(days=1), dt.date(2027, 4, 10)).isoformat()
+          published = dt.datetime.fromisoformat(marker["published_at"]).astimezone(ZoneInfo("America/Toronto"))
+          if marker["date"] != day.isoformat() or marker["through"] != cutoff or published.date() != day:
+              print("Delivery deferred until today's validated dashboard publication")
+              raise SystemExit(0)
+          run_id, attempt = int(marker["run_id"]), int(marker["run_attempt"])
+          url = f'{os.environ["GITHUB_API_URL"]}/repos/{os.environ["GITHUB_REPOSITORY"]}/actions/runs/{run_id}/attempts/{attempt}/jobs?per_page=100'
+          request = urllib.request.Request(url, headers={"Authorization": "Bearer " + os.environ["GH_TOKEN"], "Accept": "application/vnd.github+json"})
+          with urllib.request.urlopen(request, timeout=30) as response:
+              jobs = json.load(response)["jobs"]
+          required = {"Refresh aliases and validate scoring", "Deploy to the existing protected Cloudflare project",
+                      "Verify Access after deployment", "Save encrypted checkpoint"}
+          if any(job["name"] == "publish" and job["conclusion"] == "success" and
+                 required.issubset({step["name"] for step in job.get("steps", []) if step["conclusion"] == "success"})
+                 for job in jobs):
+              with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+                  output.write("verified=true\n")
+          else:
+              print("Delivery deferred until the publication job is verified")
+          PY
       - name: Check SMTP configuration
-        if: steps.timing.outputs.send != 'false'
+        if: steps.timing.outputs.send == 'true' && (steps.publication.outputs.verified == 'true' || (github.event_name == 'workflow_dispatch' && inputs.report_mode != 'full'))
         env:
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
         run: test -n "$GMAIL_APP_PASSWORD" || { echo '::error::GMAIL_APP_PASSWORD missing'; exit 1; }
       - name: Prepare trimmed team logos
-        if: steps.timing.outputs.send != 'false'
+        if: steps.timing.outputs.send == 'true' && (steps.publication.outputs.verified == 'true' || (github.event_name == 'workflow_dispatch' && inputs.report_mode != 'full'))
         run: |
           if [[ ! -f logo-preview/MTL.png ]]; then
             python3 -m pip install pillow cairosvg
@@ -112,7 +155,7 @@ jobs:
             python3 scripts/trim_logos.py
           fi
       - name: Calculate and send report
-        if: steps.timing.outputs.send != 'false'
+        if: steps.timing.outputs.send == 'true' && (steps.publication.outputs.verified == 'true' || (github.event_name == 'workflow_dispatch' && inputs.report_mode != 'full'))
         env:
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           WEEKLY_SENDER: ${{ secrets.WEEKLY_SENDER }}
@@ -133,8 +176,23 @@ jobs:
             fi
             python3 weekly_report.py --checkpoint "$RUNNER_TEMP/scores.json" "${args[@]}"
           else
-            python3 weekly_report.py --checkpoint "$RUNNER_TEMP/scores.json" --send --delivery-day "$DELIVERY_DAY"
+            python3 weekly_report.py --checkpoint "$RUNNER_TEMP/scores.json" --send --delivery-day "$DELIVERY_DAY" --delivery-status "$RUNNER_TEMP/newsletter-status.json"
           fi
+      - name: Publish aggregate newsletter delivery status
+        if: ${{ !cancelled() && steps.publication.outputs.verified == 'true' }}
+        run: |
+          status_file="$RUNNER_TEMP/newsletter-status.json"
+          if [[ ! -s "$status_file" ]]; then exit 0; fi
+          git fetch origin refs/heads/newsletter-state
+          git worktree add --detach "$RUNNER_TEMP/newsletter-state" FETCH_HEAD
+          cd "$RUNNER_TEMP/newsletter-state"
+          cp "$status_file" newsletter-status.json
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add newsletter-status.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m 'Record aggregate newsletter confirmation'
+          git push origin HEAD:refs/heads/newsletter-state
       - name: Remove local decrypted scoring state
         if: always()
         run: |

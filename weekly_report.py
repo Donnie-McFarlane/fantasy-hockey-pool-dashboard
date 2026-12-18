@@ -868,6 +868,19 @@ def send_production_reports(args, pool, day, mapping):
             failures += 1
             print(f"::warning::Individual report could not be confirmed ({type(error).__name__})")
     print(f"Production newsletter {day}: {len(mapping) - failures}/{len(mapping)} confirmed in Gmail Sent")
+    status_path = getattr(args, "delivery_status", None)
+    if status_path is not None:
+        status = {
+            "date": day.isoformat(),
+            "through": pool["end"],
+            "run_id": os.environ["GITHUB_RUN_ID"],
+            "run_attempt": os.environ["GITHUB_RUN_ATTEMPT"],
+            "expected": len(mapping),
+            "confirmed": len(mapping) - failures,
+            "checked_at": dt.datetime.now(TZ).isoformat(),
+            "sent_this_attempt": len(pending) - failures,
+        }
+        status_path.write_text(json.dumps(status, sort_keys=True) + "\n", encoding="utf-8")
     if failures:
         raise RuntimeError("Delivery incomplete; retry checks Gmail Sent before sending")
 
@@ -878,6 +891,7 @@ def main():
     parser.add_argument("--report-date",type=dt.date.fromisoformat)
     parser.add_argument("--delivery-day", type=dt.date.fromisoformat,
                         help="Toronto report date for an automated production run")
+    parser.add_argument("--delivery-status", type=Path)
     parser.add_argument("--send",action="store_true")
     parser.add_argument("--draft",action="store_true")
     parser.add_argument("--diagnostic",action="store_true")
@@ -888,6 +902,7 @@ def main():
     args=parser.parse_args()
     if args.diagnostic and (not args.format_test or args.draft): parser.error("Diagnostic requires sender-only format test")
     if args.personalize and not args.format_test: parser.error("--personalize requires --format-test")
+    if args.delivery_status and not args.delivery_day: parser.error("--delivery-status requires --delivery-day")
     if args.delivery_day and (not args.send or args.draft or args.report_date or args.format_test or args.test):
         parser.error("--delivery-day requires a current production send")
     now=dt.datetime.now(TZ)
