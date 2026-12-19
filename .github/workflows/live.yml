@@ -18,7 +18,7 @@ on:
         description: Rebuild even if early or already published (validation still required)
         type: boolean
         default: false
-  # Watchdog recovery 2026-12-10
+  # Watchdog recovery 2026-12-19 04:07 Toronto
   # Manual recovery is also available through a marked workflow-file commit.
 permissions:
   contents: write
