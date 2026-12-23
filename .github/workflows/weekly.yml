@@ -5,11 +5,9 @@ on:
     types: [completed]
     branches: [main]
   schedule:
-    # Native fallback only; independent report-day check initiates marked push if needed.
-    - cron: '37 7 * * 0,3,5'
-      timezone: America/Toronto
-    - cron: '45 8 * * 0,3,5'
-      timezone: America/Toronto
+    # Fixed UTC, before the 09:07 Toronto check in both EST and EDT.
+    - cron: '37 12 * * 0,3,5'
+    - cron: '53 12 * * 0,3,5'
   push:
     branches: [main]
     paths: ['.github/workflows/weekly.yml']
@@ -31,7 +29,7 @@ on:
         type: string
 permissions:
   contents: write # Publish aggregate delivery evidence to newsletter-state.
-  actions: read # Inspect the upstream publish job; a green refresh skip is not a publication.
+  actions: read # Verify the publish attempt referenced by the scoring checkpoint.
 concurrency:
   group: batspool-weekly-email
   cancel-in-progress: false
@@ -48,6 +46,7 @@ jobs:
           PREVIEW: ${{ github.event_name == 'workflow_dispatch' && inputs.report_mode != 'full' }}
           LIVE_ENABLED: ${{ vars.LIVE_ENABLED }}
           GH_TOKEN: ${{ github.token }}
+          CRON_UTC: ${{ github.event.schedule }}
         run: |
           python3 - <<'PY'
           import datetime as dt
@@ -55,53 +54,44 @@ jobs:
           import os
           import urllib.request
           from zoneinfo import ZoneInfo
+
           now = dt.datetime.now(ZoneInfo("America/Toronto"))
-          preview = os.environ.get("PREVIEW") == "true"
+          event = os.environ["GITHUB_EVENT_NAME"]
+          day = now.date().isoformat()
+          print(f'Report trigger: {event} at {now.isoformat()} (UTC cron: {os.environ["CRON_UTC"] or "none"})')
+          preview = os.environ["PREVIEW"] == "true"
           eligible = preview or (
               os.environ["LIVE_ENABLED"] == "true" and now.weekday() in (2, 4, 6)
               and now.time() >= dt.time(7, 30) and now.date() <= dt.date(2027, 4, 11)
           )
-          if eligible and os.environ["GITHUB_EVENT_NAME"] == "workflow_run":
-              with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as source:
-                  upstream = json.load(source)["workflow_run"]
-              run_id = int(upstream["id"])
-              attempt = int(upstream["run_attempt"])
-              url = f'{os.environ["GITHUB_API_URL"]}/repos/{os.environ["GITHUB_REPOSITORY"]}/actions/runs/{run_id}/attempts/{attempt}/jobs?per_page=100'
-              request = urllib.request.Request(url, headers={"Authorization": "Bearer " + os.environ["GH_TOKEN"], "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"})
-              with urllib.request.urlopen(request, timeout=30) as response:
-                  jobs = json.load(response)["jobs"]
-              required = {"Refresh aliases and validate scoring", "Deploy to the existing protected Cloudflare project", "Verify Access after deployment", "Save encrypted checkpoint"}
-              eligible = any(job["name"] == "publish" and job["conclusion"] == "success" and required.issubset({step["name"] for step in job.get("steps", []) if step["conclusion"] == "success"}) for job in jobs)
-              if not eligible:
-                  print("Delivery deferred: upstream refresh did not perform a full successful publication")
           if not eligible:
-              print("Delivery deferred until the next eligible report run")
+              print("Delivery deferred: outside the enabled Toronto report window")
+          elif event != "workflow_dispatch":
+              # Complete automatic deliveries need no repeat checkout or Gmail connection.
+              # Manual full runs still check Gmail for the currently configured recipients.
+              url = (f'{os.environ["GITHUB_API_URL"]}/repos/{os.environ["GITHUB_REPOSITORY"]}'
+                     "/contents/newsletter-status.json?ref=newsletter-state")
+              request = urllib.request.Request(url, headers={
+                  "Authorization": "Bearer " + os.environ["GH_TOKEN"],
+                  "Accept": "application/vnd.github.raw+json",
+              })
+              try:
+                  with urllib.request.urlopen(request, timeout=15) as response:
+                      status = json.load(response)
+              except (OSError, ValueError):
+                  status = None
+              cutoff = min(now.date() - dt.timedelta(days=1), dt.date(2027, 4, 10)).isoformat()
+              if isinstance(status, dict) and status.get("date") == day and status.get("through") == cutoff:
+                  expected = status.get("expected")
+                  if type(expected) is int and expected > 0 and status.get("confirmed") == expected:
+                      eligible = False
+                      print(f"Production newsletter {day} already confirmed in Gmail Sent ({expected}/{expected})")
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
               output.write("send=" + str(eligible).lower() + "\n")
               output.write("day=" + now.date().isoformat() + "\n")
           PY
       - uses: actions/checkout@v4
-        if: steps.timing.outputs.send != 'false'
-      - name: Log runtime versions
-        if: steps.timing.outputs.send != 'false'
-        run: |
-          python3 --version
-          gpg --version | head -n 1
-      - name: Validate Python syntax
-        if: steps.timing.outputs.send != 'false'
-        run: |
-          python3 -m py_compile weekly_report.py
-          python3 -m unittest discover -s tests -p test_weekly_report.py -v
-      - name: Restore live scoring checkpoint
-        if: steps.timing.outputs.send != 'false'
-        env:
-          LIVE_STATE_KEY: ${{ secrets.LIVE_STATE_KEY }}
-        run: |
-          test -n "$LIVE_STATE_KEY"
-          git fetch origin refs/heads/live-state:refs/remotes/origin/live-state
-          git show origin/live-state:scores.json.gpg > "$RUNNER_TEMP/scores.json.gpg"
-          gpg --batch --pinentry-mode loopback --passphrase-fd 0 --decrypt \
-            --output "$RUNNER_TEMP/scores.json" "$RUNNER_TEMP/scores.json.gpg" <<< "$LIVE_STATE_KEY"
+        if: steps.timing.outputs.send == 'true'
       - name: Verify production checkpoint publication
         id: publication
         if: steps.timing.outputs.send == 'true' && !(github.event_name == 'workflow_dispatch' && inputs.report_mode != 'full')
@@ -109,6 +99,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           DELIVERY_DAY: ${{ steps.timing.outputs.day }}
         run: |
+          git fetch origin refs/heads/live-state:refs/remotes/origin/live-state
           git show origin/live-state:refresh-status.json > "$RUNNER_TEMP/refresh-status.json"
           python3 - <<'PY'
           import datetime as dt
@@ -126,21 +117,47 @@ jobs:
           if marker["date"] != day.isoformat() or marker["through"] != cutoff or published.date() != day:
               print("Delivery deferred until today's validated dashboard publication")
               raise SystemExit(0)
+          # The triggering refresh may have skipped because today's publication already exists.
           run_id, attempt = int(marker["run_id"]), int(marker["run_attempt"])
           url = f'{os.environ["GITHUB_API_URL"]}/repos/{os.environ["GITHUB_REPOSITORY"]}/actions/runs/{run_id}/attempts/{attempt}/jobs?per_page=100'
           request = urllib.request.Request(url, headers={"Authorization": "Bearer " + os.environ["GH_TOKEN"], "Accept": "application/vnd.github+json"})
           with urllib.request.urlopen(request, timeout=30) as response:
               jobs = json.load(response)["jobs"]
-          required = {"Refresh aliases and validate scoring", "Deploy to the existing protected Cloudflare project",
+          required = {"Refresh aliases and validate scoring", "Confirm scoring cutoff before publication",
+                      "Deploy to the existing protected Cloudflare project",
                       "Verify Access after deployment", "Save encrypted checkpoint"}
           if any(job["name"] == "publish" and job["conclusion"] == "success" and
                  required.issubset({step["name"] for step in job.get("steps", []) if step["conclusion"] == "success"})
                  for job in jobs):
+              print(f"Verified dashboard publication {run_id} attempt {attempt} with scoring through {cutoff}")
               with open(os.environ["GITHUB_OUTPUT"], "a") as output:
                   output.write("verified=true\n")
           else:
               print("Delivery deferred until the publication job is verified")
           PY
+      - name: Log runtime versions
+        if: steps.timing.outputs.send == 'true' && (steps.publication.outputs.verified == 'true' || (github.event_name == 'workflow_dispatch' && inputs.report_mode != 'full'))
+        run: |
+          python3 --version
+          gpg --version | head -n 1
+      - name: Validate Python syntax
+        if: steps.timing.outputs.send == 'true' && (steps.publication.outputs.verified == 'true' || (github.event_name == 'workflow_dispatch' && inputs.report_mode != 'full'))
+        run: |
+          python3 -m py_compile weekly_report.py
+          python3 -m unittest discover -s tests -p test_weekly_report.py -v
+      - name: Restore live scoring checkpoint
+        if: steps.timing.outputs.send == 'true' && (steps.publication.outputs.verified == 'true' || (github.event_name == 'workflow_dispatch' && inputs.report_mode != 'full'))
+        env:
+          LIVE_STATE_KEY: ${{ secrets.LIVE_STATE_KEY }}
+          PREVIEW: ${{ github.event_name == 'workflow_dispatch' && inputs.report_mode != 'full' }}
+        run: |
+          test -n "$LIVE_STATE_KEY"
+          if [[ "$PREVIEW" == true ]]; then
+            git fetch origin refs/heads/live-state:refs/remotes/origin/live-state
+          fi
+          git show origin/live-state:scores.json.gpg > "$RUNNER_TEMP/scores.json.gpg"
+          gpg --batch --pinentry-mode loopback --passphrase-fd 0 --decrypt \
+            --output "$RUNNER_TEMP/scores.json" "$RUNNER_TEMP/scores.json.gpg" <<< "$LIVE_STATE_KEY"
       - name: Check SMTP configuration
         if: steps.timing.outputs.send == 'true' && (steps.publication.outputs.verified == 'true' || (github.event_name == 'workflow_dispatch' && inputs.report_mode != 'full'))
         env:
