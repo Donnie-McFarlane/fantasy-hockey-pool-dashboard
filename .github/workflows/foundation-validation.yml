@@ -10,6 +10,7 @@ on:
       - '.github/workflows/foundation-validation.yml'
   pull_request:
     paths:
+      - '.github/workflows/live.yml'
       - '**.py'
       - 'scripts/**'
       - 'data/demo.json'
