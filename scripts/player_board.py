@@ -22,7 +22,7 @@ def name_key(name):
     return re.sub("[^a-z]", "", unicodedata.normalize("NFKD", name.lower()).encode("ascii", "ignore").decode())
 
 
-def build(pool, source_dir, reconcile=False):
+def build(pool, source_dir, reconcile=False, recent_rows=None):
     draft = json.loads((ROOT / "draft.json").read_text())
     end = dt.date.fromisoformat(pool["end"])
     today = dt.datetime.now(ZoneInfo("America/Toronto")).date()
@@ -41,16 +41,21 @@ def build(pool, source_dir, reconcile=False):
                 injury[name_key(item["athlete"]["displayName"])] = item["status"]
     players = [p for c in pool["contestants"] for p in c["players"]]
     # Read the same validated scoring lines as the standings, including zero-point appearances.
-    import importlib.util
-    spec = importlib.util.spec_from_file_location("donniespool_scores", source_dir / "update_pool_day.py")
-    scoring = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(scoring)
-    player_ids = {p["playerId"] for p in players}
     dates = [start + dt.timedelta(days=i) for i in range(7)]
-    def scored_day(day):
-        return scoring.boxscore_rows(day, player_ids)
-    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as executor:
-        day_rows = list(executor.map(scored_day, dates))
+    if recent_rows is not None:
+        day_rows = [recent_rows[day.isoformat()] for day in dates]
+    else:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("donniespool_scores", source_dir / "update_pool_day.py")
+        scoring = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(scoring)
+        player_ids = {p["playerId"] for p in players}
+
+        def scored_day(day):
+            return scoring.boxscore_rows(day, player_ids)
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as executor:
+            day_rows = list(executor.map(scored_day, dates))
     night = {}
     week = {}
     for day, records in zip(dates, day_rows):

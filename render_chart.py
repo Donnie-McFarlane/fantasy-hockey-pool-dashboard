@@ -39,6 +39,9 @@ def live_names(stats):
 
 def render(data, output, live):
     stats = json.loads(data.read_text(encoding="utf-8"))
+    # Foundation source data and audit records stay in the encrypted state.
+    for field in ("leagueScoring", "rosterState"):
+        stats.pop(field, None)
     last = stats["history"][-1]
     assert stats["benchmarkPointsPerDay"] == 4.5
     assert len(stats["contestants"]) == 11 and len(stats["history"]) == stats["days"]

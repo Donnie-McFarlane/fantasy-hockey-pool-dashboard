@@ -130,7 +130,14 @@ jobs:
         run: python3 -m unittest discover -s tests -p test_absence_eligibility.py
       - name: Refresh aliases and validate scoring
         if: steps.gate.outputs.run == 'true'
-        run: python3 scripts/refresh.py "$RUNNER_TEMP/scores.json"
+        env:
+          FOUNDATION_ENABLED: ${{ vars.FOUNDATION_ENABLED }}
+        run: |
+          args=()
+          if [[ "$FOUNDATION_ENABLED" == 'true' ]]; then
+            args+=(--foundation)
+          fi
+          python3 scripts/refresh.py "$RUNNER_TEMP/scores.json" "${args[@]}"
       - name: Confirm scoring cutoff before publication
         if: steps.gate.outputs.run == 'true'
         env:

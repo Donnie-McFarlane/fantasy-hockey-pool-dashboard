@@ -1,0 +1,67 @@
+name: Validate scoring foundation
+on:
+  push:
+    branches: [main, foundation-roster-scoring]
+  pull_request:
+    paths:
+      - '**.py'
+      - 'scripts/**'
+      - 'data/demo.json'
+      - 'chart_template.html'
+      - '.github/workflows/foundation-validation.yml'
+  workflow_dispatch:
+    inputs:
+      live_parity:
+        description: Compare against the encrypted live checkpoint in a read-only run
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  fixtures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run scoring and newsletter regressions
+        run: |
+          python3 -m unittest discover -s tests
+          node --test tests/test_scoring.mjs
+      - name: Render the public fixture dashboard
+        run: python3 render_chart.py --output "$RUNNER_TEMP/demo"
+  live-parity:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'workflow_dispatch' && inputs.live_parity) ||
+      (github.event_name == 'push' && contains(github.event.head_commit.message, '[foundation-validate]')))
+    needs: fixtures
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: live
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Restore encrypted checkpoint to temporary storage
+        env:
+          LIVE_STATE_KEY: ${{ secrets.LIVE_STATE_KEY }}
+        run: |
+          set -e
+          umask 077
+          test -n "$LIVE_STATE_KEY"
+          git fetch origin refs/heads/live-state:refs/remotes/origin/live-state
+          git rev-parse origin/live-state
+          git show origin/live-state:scores.json.gpg > "$RUNNER_TEMP/foundation-scores.json.gpg"
+          gpg --batch --pinentry-mode loopback --passphrase-fd 0 --decrypt \
+            --output "$RUNNER_TEMP/foundation-scores.json" "$RUNNER_TEMP/foundation-scores.json.gpg" <<< "$LIVE_STATE_KEY"
+      - name: Rebuild from opening day and verify private scoring parity
+        run: python3 scripts/refresh.py "$RUNNER_TEMP/foundation-scores.json" --validate-foundation --rebuild-foundation
+      - name: Delete temporary checkpoint copies
+        if: always()
+        run: rm -f "$RUNNER_TEMP/foundation-scores.json" "$RUNNER_TEMP/foundation-scores.json.gpg"
