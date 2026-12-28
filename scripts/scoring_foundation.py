@@ -146,11 +146,22 @@ def verify_legacy(pool, computed):
             week[pid] = week.get(pid, 0) + line["points"]
             if day["date"] == board["end"]:
                 night[pid] = night.get(pid, 0) + line["points"]
+    mismatches = {"total": 0, "night": 0, "appearance": 0, "week": 0}
     for row in board["rows"]:
         pid = row["id"]
-        if (row["total"] != players_by_id[pid] or row["night"] != night.get(pid)
-                or row["playedLastNight"] != (pid in night) or row["week"] != week.get(pid, 0)):
-            raise ValueError("Scoring parity failed: player board contribution differs")
+        # Older checkpoints use a null week when a player made no appearances.
+        # Keep it distinct from a played week with zero points.
+        expected_week = week.get(pid)
+        saved_week = row["week"]
+        if expected_week is None and saved_week == 0:
+            expected_week = 0
+        mismatches["total"] += row["total"] != players_by_id[pid]
+        mismatches["night"] += row["night"] != night.get(pid)
+        mismatches["appearance"] += row["playedLastNight"] != (pid in night)
+        mismatches["week"] += saved_week != expected_week
+    if any(mismatches.values()):
+        counts = ", ".join(f"{field}={count}" for field, count in mismatches.items())
+        raise ValueError(f"Scoring parity failed: player board contributions differ ({counts})")
 
 
 def recent_roster_rows(scoring, pool):
