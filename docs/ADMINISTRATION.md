@@ -86,3 +86,7 @@ The [privacy-screened task snapshot](BATSPOOL_TASKS.json) records active and ret
 The `newsletter-state` branch holds `newsletter-status.json` with aggregate expected and Gmail-confirmed counts, scoring cutoff, run ID and attempt, verification time and the number sent in that attempt. When a run only reconfirms earlier sends, use Gmail Sent or the original production logs for the delivery time. Missing, stale or partial evidence calls for run and Sent reconciliation. The status branch is separate from the scoring checkpoint branch.
 
 The dashboard and report tasks use exact Toronto schedules through April 11, 2027, the day after the configured season end. Production newsletter runs also observe the cutoff. The 9:07 a.m. consolidated status flags any report-day delivery deadline missed or still unverified at 8:30 a.m. Track scheduled time, actual start and verified send completion separately. Reassess the corrected 7:30 a.m. trigger in the scheduled infrastructure reviews before adding an external scheduler.
+
+## Scoring foundation releases
+
+Use the protected validation and activation procedure in [Roster and scoring foundation](ROSTER_MANAGEMENT.md). Record the current production run and matching encrypted checkpoint before enabling foundation scoring. A protected parity run does not publish. Verify release completion from the production refresh run and its checkpoint marker.

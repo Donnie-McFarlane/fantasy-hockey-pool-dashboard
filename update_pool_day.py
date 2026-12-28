@@ -44,7 +44,12 @@ def validated_game_ids(date: dt.date) -> set[int]:
     response = fetch_json(f"https://api-web.nhle.com/v1/score/{date.isoformat()}")
     if not isinstance(response.get("games"), list):
         raise RuntimeError(f"NHL scoreboard missing games array for {date}; no update")
-    games = [g for g in response.get("games", []) if g.get("gameType") == 2]
+    if response.get("currentDate") != date.isoformat():
+        raise RuntimeError(f"NHL scoreboard returned the wrong date for {date}")
+    games = [
+        game for game in response["games"]
+        if game.get("gameType") == 2 and game.get("gameScheduleState") not in ("PPD", "CNCL")
+    ]
     unfinished = [(g["id"], g.get("gameState")) for g in games if g.get("gameState") not in ("OFF", "FINAL")]
     if unfinished:
         raise RuntimeError(f"Refusing partial NHL results for {date}: {unfinished}")
@@ -85,20 +90,33 @@ def player_game_rows(date: dt.date, player_ids: list[int]) -> list[dict]:
         return boxscore_rows(date, set(player_ids))
 
 
-def boxscore_rows(date: dt.date, drafted_ids: set[int]) -> list[dict]:
-    """Retrieve official final-game skater lines, verifying team goal sums."""
-    game_ids = validated_game_ids(date)
+def boxscore_rows(
+    date: dt.date,
+    drafted_ids: set[int] | None,
+    *,
+    game_ids: set[int] | None = None,
+    log: bool = True,
+) -> list[dict]:
+    """Read validated box scores. With no player filter, include league metadata."""
+    if game_ids is None:
+        game_ids = validated_game_ids(date)
     rows = []
     for game_id in sorted(game_ids):
         game = fetch_json(f"https://api-web.nhle.com/v1/gamecenter/{game_id}/boxscore")
         if game.get("id") != game_id or game.get("gameState") not in ("FINAL", "OFF"):
             raise RuntimeError(f"Unfinalized or wrong box score: {game_id}")
+        if drafted_ids is None and (game.get("gameType") != 2 or game.get("gameDate") != date.isoformat()):
+            raise RuntimeError(f"Box score outside the requested regular-season date: {game_id}")
         # Reconcile discrepancies against official goal events, including goalie goals.
         sides = ("homeTeam", "awayTeam")
         players = {}
         for side in sides:
             group = game["playerByGameStats"][side]
-            players[side] = [p for role in ("forwards", "defense", "goalies") for p in group.get(role, [])]
+            players[side] = [
+                dict(player, group=role)
+                for role in ("forwards", "defense", "goalies")
+                for player in group[role]
+            ]
             if len({p["playerId"] for p in players[side]}) != len(players[side]):
                 raise RuntimeError(f"Duplicate player in box score {game_id}/{side}")
         outcome = game.get("gameOutcome", {}).get("lastPeriodType") or game.get("periodDescriptor", {}).get("periodType")
@@ -138,21 +156,34 @@ def boxscore_rows(date: dt.date, drafted_ids: set[int]) -> list[dict]:
             for side in sides:
                 for p in players[side]:
                     g, a = totals.get(p["playerId"], (0, 0))
-                    if (g, a) != (p.get("goals", 0), p.get("assists", 0)):
+                    if log and (g, a) != (p.get("goals", 0), p.get("assists", 0)):
                         print(f"Official goal-event reconciliation: {game_id}/{p['playerId']}", flush=True)
                     p.update(goals=g, assists=a, points=g+a)
-            print(f"Verified official play-by-play reconciliation: {game_id}", flush=True)
+            if log:
+                print(f"Verified official play-by-play reconciliation: {game_id}", flush=True)
         for side in sides:
             for p in players[side]:
                 g, a = p.get("goals", 0), p.get("assists", 0)
                 points = p.get("points", g+a)
                 if points != g+a:
                     raise RuntimeError(f"Goal/assist mismatch: {game_id}/{p['playerId']}")
-                if p["playerId"] in drafted_ids:
-                    rows.append({"playerId": p["playerId"], "gameId": game_id,
-                                 "gameDate": date.isoformat(), "goals": g,
-                                 "assists": a, "points": points})
-        print(f"Verified final NHL box score: {game_id}", flush=True)
+                if drafted_ids is not None and p["playerId"] not in drafted_ids:
+                    continue
+                row = {"playerId": p["playerId"], "gameId": game_id,
+                       "gameDate": date.isoformat(), "goals": g,
+                       "assists": a, "points": points}
+                if drafted_ids is None:
+                    # A dressed backup goalie does not count as a game played.
+                    toi = p["toi"] if p["group"] == "goalies" else p.get("toi")
+                    row.update(
+                        team=game[side]["abbrev"],
+                        position=p["position"],
+                        name=p["name"]["default"],
+                        played=int(p["group"] != "goalies" or toi not in ("0:00", "00:00")),
+                    )
+                rows.append(row)
+        if log:
+            print(f"Verified final NHL box score: {game_id}", flush=True)
     return rows
 
 

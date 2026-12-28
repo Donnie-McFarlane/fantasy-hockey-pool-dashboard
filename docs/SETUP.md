@@ -85,13 +85,14 @@ See the [dashboard](../.github/workflows/live.yml), [demo](../.github/workflows/
 
 ## System architecture
 
-The dashboard and optional newsletter share a validated scoring checkpoint. The diagram shows how the external services fit together, without exposing private configuration.
+The dashboard and optional newsletter share a validated scoring checkpoint. The [roster and scoring foundation](ROSTER_MANAGEMENT.md) adds original roster records and league-wide game facts to that encrypted checkpoint after protected validation and activation. The public demo is rendered from its fixture.
 
 ```mermaid
 flowchart TD
     A[Official pool and draft records] --> B[Aliased seed data]
     B --> D[GitHub Actions refresh]
     C[NHL API] --> D
+    Draft[Original draft metadata] --> D
     D --> E[Encrypted scoring checkpoint]
     D --> F[Private dashboard build]
     F --> G[Cloudflare Pages]
