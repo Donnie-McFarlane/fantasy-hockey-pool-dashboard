@@ -40,16 +40,15 @@ def fetch_json(url: str, params: dict[str, str] | None = None) -> dict:
     return json.loads(result.stdout)
 
 
-def validated_game_ids(date: dt.date) -> set[int]:
+def validated_game_ids(date: dt.date, *, league_wide: bool = False) -> set[int]:
     response = fetch_json(f"https://api-web.nhle.com/v1/score/{date.isoformat()}")
     if not isinstance(response.get("games"), list):
         raise RuntimeError(f"NHL scoreboard missing games array for {date}; no update")
-    if response.get("currentDate") != date.isoformat():
+    if league_wide and response.get("currentDate") != date.isoformat():
         raise RuntimeError(f"NHL scoreboard returned the wrong date for {date}")
-    games = [
-        game for game in response["games"]
-        if game.get("gameType") == 2 and game.get("gameScheduleState") not in ("PPD", "CNCL")
-    ]
+    games = [game for game in response["games"] if game.get("gameType") == 2]
+    if league_wide:
+        games = [game for game in games if game.get("gameScheduleState") not in ("PPD", "CNCL")]
     unfinished = [(g["id"], g.get("gameState")) for g in games if g.get("gameState") not in ("OFF", "FINAL")]
     if unfinished:
         raise RuntimeError(f"Refusing partial NHL results for {date}: {unfinished}")
@@ -99,7 +98,7 @@ def boxscore_rows(
 ) -> list[dict]:
     """Read validated box scores. With no player filter, include league metadata."""
     if game_ids is None:
-        game_ids = validated_game_ids(date)
+        game_ids = validated_game_ids(date, league_wide=drafted_ids is None)
     rows = []
     for game_id in sorted(game_ids):
         game = fetch_json(f"https://api-web.nhle.com/v1/gamecenter/{game_id}/boxscore")
@@ -115,7 +114,7 @@ def boxscore_rows(
             players[side] = [
                 dict(player, group=role)
                 for role in ("forwards", "defense", "goalies")
-                for player in group[role]
+                for player in group.get(role, [])
             ]
             if len({p["playerId"] for p in players[side]}) != len(players[side]):
                 raise RuntimeError(f"Duplicate player in box score {game_id}/{side}")

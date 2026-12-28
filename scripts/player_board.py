@@ -22,7 +22,7 @@ def name_key(name):
     return re.sub("[^a-z]", "", unicodedata.normalize("NFKD", name.lower()).encode("ascii", "ignore").decode())
 
 
-def build(pool, source_dir, reconcile=False, recent_rows=None, log_changes=True):
+def build(pool, source_dir, reconcile=False, recent_rows=None):
     draft = json.loads((ROOT / "draft.json").read_text())
     end = dt.date.fromisoformat(pool["end"])
     today = dt.datetime.now(ZoneInfo("America/Toronto")).date()
@@ -41,19 +41,21 @@ def build(pool, source_dir, reconcile=False, recent_rows=None, log_changes=True)
                 injury[name_key(item["athlete"]["displayName"])] = item["status"]
     players = [p for c in pool["contestants"] for p in c["players"]]
     # Read the same validated scoring lines as the standings, including zero-point appearances.
-    import importlib.util
-    spec = importlib.util.spec_from_file_location("donniespool_scores", source_dir / "update_pool_day.py")
-    scoring = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(scoring)
-    player_ids = {p["playerId"] for p in players}
     dates = [start + dt.timedelta(days=i) for i in range(7)]
-    def scored_day(day):
-        return scoring.boxscore_rows(day, player_ids)
-    if recent_rows is None:
+    if recent_rows is not None:
+        day_rows = [recent_rows[day.isoformat()] for day in dates]
+    else:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("donniespool_scores", source_dir / "update_pool_day.py")
+        scoring = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(scoring)
+        player_ids = {p["playerId"] for p in players}
+
+        def scored_day(day):
+            return scoring.boxscore_rows(day, player_ids)
+
         with concurrent.futures.ThreadPoolExecutor(max_workers=4) as executor:
             day_rows = list(executor.map(scored_day, dates))
-    else:
-        day_rows = [recent_rows[day.isoformat()] for day in dates]
     night = {}
     week = {}
     for day, records in zip(dates, day_rows):
@@ -88,12 +90,12 @@ def build(pool, source_dir, reconcile=False, recent_rows=None, log_changes=True)
             running=sum(baseline[p["playerId"]] for p in c["players"])
             prior=history[str(start-dt.timedelta(days=1))][name]
             if running!=prior:
-                raise ValueError("Correction predates rolling window; full historical rebuild required")
+                raise ValueError(f"{name}: correction predates rolling window; full historical rebuild required")
             for day,records in zip(dates,day_rows):
                 gained=sum(r["points"] for r in records if r["playerId"] in {p["playerId"] for p in c["players"]})
                 running+=gained
                 old=history[str(day)][name]
-                if old!=running and log_changes: print(f"Scoring reconciliation {day}: {name} {old} -> {running}",flush=True)
+                if old!=running: print(f"Scoring reconciliation {day}: {name} {old} -> {running}",flush=True)
                 history[str(day)][name]=running
                 for update in pool.get("updates",[]):
                     if update["date"]==str(day): update["dailyContestantPoints"][name]=gained
@@ -127,7 +129,7 @@ def build(pool, source_dir, reconcile=False, recent_rows=None, log_changes=True)
         for key,days in (("night",1),("week",7)):
             base = history.get(str(end-dt.timedelta(days=days)),{}).get(name,0)
             if sum((r[key] or 0) for r in group) != c["actualPoints"]-base:
-                raise ValueError(f"Player board {key} totals disagree with standings")
+                raise ValueError(f"{name}: {key} player totals disagree with standings")
     previous=pool.get("playerBoard",{})
     result=dict(end=str(end), start=str(start), today=str(today), injuryDate=report["timestamp"][:10], rows=rows)
     if reconcile:

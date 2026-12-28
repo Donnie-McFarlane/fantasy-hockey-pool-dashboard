@@ -1,7 +1,7 @@
 name: Validate scoring foundation
 on:
   push:
-    branches: [foundation-roster-scoring]
+    branches: [main, foundation-roster-scoring]
   pull_request:
     paths:
       - '**.py'
@@ -35,7 +35,10 @@ jobs:
       - name: Render the public fixture dashboard
         run: python3 render_chart.py --output "$RUNNER_TEMP/demo"
   live-parity:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.live_parity
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'workflow_dispatch' && inputs.live_parity) ||
+      (github.event_name == 'push' && contains(github.event.head_commit.message, '[foundation-validate]')))
     needs: fixtures
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -53,6 +56,7 @@ jobs:
           umask 077
           test -n "$LIVE_STATE_KEY"
           git fetch origin refs/heads/live-state:refs/remotes/origin/live-state
+          git rev-parse origin/live-state
           git show origin/live-state:scores.json.gpg > "$RUNNER_TEMP/foundation-scores.json.gpg"
           gpg --batch --pinentry-mode loopback --passphrase-fd 0 --decrypt \
             --output "$RUNNER_TEMP/foundation-scores.json" "$RUNNER_TEMP/foundation-scores.json.gpg" <<< "$LIVE_STATE_KEY"

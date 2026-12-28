@@ -15,30 +15,30 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def main(checkpoint, *, foundation=False, validate_only=False, rebuild=False):
+    if validate_only:
+        saved = json.loads(checkpoint.read_text(encoding="utf-8"))
+        rosters, scoring = prepare_foundation(saved, rebuild=rebuild)
+        validate_foundation(saved, rosters, scoring)
+        return
+
     with tempfile.TemporaryDirectory(prefix="donniespool-scores-") as directory:
         folder = Path(directory)
         shutil.copyfile(checkpoint, folder / "pool_data.json")
         shutil.copyfile(ROOT / "update_pool_day.py", folder / "update_pool_day.py")
         subprocess.run(
             [sys.executable, folder / "update_pool_day.py"], check=True, timeout=1000,
-            stdout=subprocess.DEVNULL if validate_only else None,
-            stderr=subprocess.DEVNULL if validate_only else None,
         )
         updated = json.loads((folder / "pool_data.json").read_text(encoding="utf-8"))
         updated["pool"] = "DonniesPool2027"
         recent = None
-        if foundation or validate_only:
+        if foundation:
             rosters, scoring = prepare_foundation(updated, rebuild=rebuild)
             recent = recent_roster_rows(scoring, updated)
-        updated["playerBoard"] = build(
-            updated, folder, reconcile=True, recent_rows=recent, log_changes=not validate_only,
-        )
-        if foundation or validate_only:
+        updated["playerBoard"] = build(updated, folder, reconcile=True, recent_rows=recent)
+        if foundation:
             validate_foundation(updated, rosters, scoring)
             updated["rosterState"] = rosters
             updated["leagueScoring"] = scoring
-        if validate_only:
-            return
         # Stage with owner-only permissions on the destination filesystem.
         with tempfile.NamedTemporaryFile(dir=checkpoint.parent, delete=False, mode="w",
                                          encoding="utf-8") as out:

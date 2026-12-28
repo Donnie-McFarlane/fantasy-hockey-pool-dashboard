@@ -41,7 +41,7 @@ def original_rosters(pool, draft):
 
 
 def fetch_day(date, source):
-    games = source.validated_game_ids(date)
+    games = source.validated_game_ids(date, league_wide=True)
     rows = source.boxscore_rows(date, None, game_ids=games, log=False)
     lines_by_game = {game_id: [] for game_id in sorted(games)}
     profiles = {}
