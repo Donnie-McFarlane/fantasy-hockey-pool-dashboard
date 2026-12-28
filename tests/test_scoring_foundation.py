@@ -76,6 +76,33 @@ class FoundationValidation(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "no player lines"):
                 foundation.fetch_day(last, update_pool_day)
 
+    def test_player_board_legacy_null_week_requires_no_appearance(self):
+        date = "2026-09-29"
+        contestant = "Poolie"
+        stable_id = "pool-01"
+        pid = 42
+        stats = {
+            "days": 1, "end": date,
+            "history": [{"date": date, contestant: 0, "Median Pace": 4.5}],
+            "contestants": [{"name": contestant, "actualPoints": 0,
+                             "players": [{"playerId": pid, "nhlPoints": 0}]}],
+            "playerBoard": {"start": date, "end": date, "rows": [
+                {"id": pid, "total": 0, "night": None, "playedLastNight": False, "week": None},
+            ]},
+        }
+        result = {
+            "days": [{"date": date, "benchmark": 4.5, "cumulative": {stable_id: 0}, "players": []}],
+            "playerTotals": {stable_id: {str(pid): {"points": 0}}},
+        }
+        foundation.verify_legacy(stats, result)
+        result["days"][0]["players"].append({"playerId": pid, "points": 0})
+        row = stats["playerBoard"]["rows"][0]
+        row.update(night=0, playedLastNight=True)
+        with self.assertRaisesRegex(ValueError, "week=1"):
+            foundation.verify_legacy(stats, result)
+        row["week"] = 0
+        foundation.verify_legacy(stats, result)
+
     def test_checkpoint_foundation_fields_are_never_embedded(self):
         demo = public_fixture()
         data = copy.deepcopy(demo)

@@ -1,7 +1,13 @@
 name: Validate scoring foundation
 on:
   push:
-    branches: [main, foundation-roster-scoring]
+    branches: [main, foundation-roster-scoring, foundation-parity-fix]
+    paths:
+      - '**.py'
+      - 'scripts/**'
+      - 'data/demo.json'
+      - 'chart_template.html'
+      - '.github/workflows/foundation-validation.yml'
   pull_request:
     paths:
       - '**.py'
