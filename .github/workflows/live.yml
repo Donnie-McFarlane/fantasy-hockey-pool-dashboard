@@ -131,7 +131,7 @@ jobs:
       - name: Refresh aliases and validate scoring
         if: steps.gate.outputs.run == 'true'
         env:
-          FOUNDATION_ENABLED: ${{ vars.FOUNDATION_ENABLED }}
+          FOUNDATION_ENABLED: ${{ vars.FOUNDATION_ENABLED || 'true' }}
         run: |
           args=()
           if [[ "$FOUNDATION_ENABLED" == 'true' ]]; then
@@ -143,6 +143,7 @@ jobs:
         env:
           EXPECTED_DAY: ${{ steps.gate.outputs.day }}
           EXPECTED_THROUGH: ${{ steps.gate.outputs.through }}
+          FOUNDATION_ENABLED: ${{ vars.FOUNDATION_ENABLED || 'true' }}
         run: |
           python3 - <<'PY'
           import datetime as dt
@@ -153,6 +154,11 @@ jobs:
           data = json.loads((Path(os.environ["RUNNER_TEMP"]) / "scores.json").read_text())
           if dt.datetime.now(ZoneInfo("America/Toronto")).date().isoformat() != os.environ["EXPECTED_DAY"] or data.get("end") != os.environ["EXPECTED_THROUGH"]:
               raise RuntimeError("Scoring cutoff is not current; publication refused")
+          if os.environ["FOUNDATION_ENABLED"] == "true":
+              scoring = data.get("leagueScoring", {})
+              rosters = data.get("rosterState", {})
+              if scoring.get("through") != data["end"] or not rosters.get("originalDraft"):
+                  raise RuntimeError("Foundation checkpoint is incomplete; publication refused")
           print("Verified scoring through " + data["end"])
           PY
       - name: Independent absence backfill
