@@ -28,19 +28,31 @@
   .metric-foot { color:#687a8d; font-size:12px; margin-top:5px; }
   .daily-panel { margin-bottom:var(--gap); }
   #what-if { margin-bottom:var(--gap); }
-  #what-if summary { cursor:pointer; min-height:36px; }
+  #what-if summary { cursor:pointer; min-height:44px; padding:9px 0; line-height:1.5; }
   #what-if summary h2 { display:inline; margin-inline:6px; }
-  .wi-indicator { color:#195b91; background:#e7f2fb; border-radius:16px; padding:3px 9px; font-size:.75rem; font-weight:750; }
-  .wi-edits { display:grid; gap:9px; margin:10px 0; }
-  .wi-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr)); align-items:end; gap:8px; min-inline-size:0; margin:0; padding:8px 11px 12px; border:1px solid var(--border); border-radius:9px; }
-  .wi-row legend,.wi-row label { font-size:.78rem; font-weight:700; }
+  .wi-indicator { display:inline-block; color:#195b91; background:#e7f2fb; border-radius:16px; padding:3px 9px; font-size:11px; font-weight:750; white-space:nowrap; }
+  .wi-edits { display:grid; gap:10px; margin:12px 0; }
+  .wi-row { min-inline-size:0; margin:0; padding:9px 12px 12px; border:1px solid var(--border); border-radius:10px; background:#f9fbfe; }
+  .wi-row legend { padding-inline:4px; color:#34516e; font-size:12px; font-weight:750; }
+  .wi-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) repeat(3,minmax(0,1.4fr)); align-items:end; gap:9px; }
   .wi-row label { display:grid; gap:4px; min-width:0; }
-  .wi-row input,.wi-row select { min-width:0; width:100%; min-height:42px; padding:6px; background:#fff; color:var(--ink); border:1px solid #bbcad8; border-radius:7px; font:inherit; font-size:16px; }
-  .wi-row small:empty,.wi-error:empty { display:none; }
+  .wi-row label > span { color:#49647e; font-size:12px; font-weight:750; line-height:1.4; }
+  .wi-row input,.wi-row select { display:block; min-width:0; width:100%; min-height:40px; margin:0; padding:7px 9px; background:#fff; color:#264864; border:1px solid #cfdeeb; border-radius:8px; font-family:inherit; font-size:14px; font-weight:400; line-height:1.35; }
+  .wi-row input[type="date"] { appearance:none; -webkit-appearance:none; text-align:left; }
+  .wi-row input[type="date"]::-webkit-date-and-time-value { margin:0; min-height:1.35em; text-align:left; }
+  .wi-row input::placeholder { color:#62758b; opacity:1; }
+  .wi-row select:disabled { color:#65748b; background:#f1f5fa; opacity:1; }
+  #what-if summary:focus-visible,.wi-fields :is(input,select):focus-visible,#wiSummary:focus-visible { outline:3px solid #68addf; outline-offset:2px; }
+  .wi-row-footer { display:flex; align-items:center; gap:8px; margin-top:8px; }
+  .wi-help { color:#536b82; font-size:12px; line-height:1.4; }
+  .wi-remove { margin-inline-start:auto; }
+  .wi-help:empty,.wi-error:empty,.wi-status:empty { display:none; }
   .wi-actions { display:flex; flex-wrap:wrap; gap:7px; }
   .wi-actions button:disabled { cursor:default; opacity:.55; }
-  .wi-error { color:#a32235; font-size:.85rem; }
-  .wi-status,.wi-actual { color:#4b6076; font-size:.78rem; }
+  .wi-error,.wi-status { margin:8px 0 0; font-size:12px; line-height:1.45; }
+  .wi-error { color:#a32235; }
+  .wi-status { color:#4b6076; }
+  .wi-actual { color:#4b6076; font-size:.78rem; }
   .wi-delta { display:inline-block; margin-inline-start:5px; color:#4b6076; font-size:.73rem; font-weight:750; }
   .wi-delta.favourable { color:#12705a; }
   .wi-delta.unfavourable { color:#a32235; }
@@ -175,6 +187,11 @@
   .negative { color:#ac5964; font-weight:760; }
   .fineprint { font-size:11px; color:#8190a0; line-height:1.5; margin-top:15px; }
   .fineprint a { color:#286cb4; }
+  @media(min-width:761px) and (max-width:960px) {
+    .wi-fields { grid-template-columns:repeat(6,minmax(0,1fr)); }
+    .wi-fields > label { grid-column:span 2; }
+    .wi-fields > :nth-child(n+4) { grid-column:span 3; }
+  }
   @media(max-width:760px) {
     :root { --gap:12px; --panel-pad:14px; }
     .masthead { padding:28px 18px 25px; }
@@ -187,6 +204,16 @@
     .panel { border-radius:14px; }
     .panel-title,.section-title { font-size:18px; }
     .panel-subtitle,.section-subtitle { font-size:12px; }
+    .wi-row { padding:8px 10px 10px; }
+    .wi-fields { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .wi-fields > :nth-child(n+3) { grid-column:1/-1; }
+    .wi-row :is(input,select) { min-height:44px; font-size:16px; }
+    .wi-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .wi-actions button { min-height:44px; min-width:0; padding-inline:6px; white-space:normal; }
+    #wiSummary { overscroll-behavior-inline:contain; border:1px solid var(--border); border-radius:8px; }
+    #wiSummary table { font-size:12px; }
+    #wiSummary caption { padding:8px; margin:0; }
+    #wiSummary :is(th,td):first-child { position:sticky; left:0; background:var(--surface); box-shadow:4px 0 8px -7px #61758b; }
     .panel-top { gap:12px; }
     .controls { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); width:100%; gap:7px; }
     .controls .range-btn,.controls .secondary-btn { width:100%; min-width:0; min-height:44px; text-align:center; font-size:11px; padding:8px 7px; }
@@ -216,6 +243,7 @@
     .standings-wrap table { font-size:12px; }
   }
   @media(max-width:360px) {
+    .wi-fields { grid-template-columns:minmax(0,1fr); }
     .legend-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
     .metric { padding:12px; }
   }
@@ -296,8 +324,8 @@ __ECHARTS_LIB__
 <section class="panel" id="what-if" hidden>
   <details>
     <summary><h2 class="section-title">What If</h2><span class="wi-indicator" hidden>Scenario active</span></summary>
-    <p class="panel-subtitle">Try roster changes from opening day or a later date. Changes last until you reload this page. For a trade, add both sides with the same effective date and apply them together.</p>
-    <p class="wi-loading" role="status">Loading scoring history…</p>
+    <p class="panel-subtitle">Try roster changes from opening day or a later date. Give both sides of a trade the same date and apply them together. Reload to clear the scenario.</p>
+    <p class="wi-loading panel-subtitle" role="status">Loading scoring history…</p>
     <form autocomplete="off" hidden>
       <div class="wi-edits"></div>
       <div class="wi-actions">
@@ -309,7 +337,7 @@ __ECHARTS_LIB__
       <p class="wi-error" role="alert"></p>
       <p class="wi-status" role="status"></p>
     </form>
-    <div class="wi-summary" id="wiSummary" hidden></div>
+    <div class="wi-summary" id="wiSummary" role="region" aria-label="What If comparison" tabindex="0" hidden></div>
   </details>
 </section>
 <section class="panel daily-panel" aria-label="Latest daily scoring and standings update">

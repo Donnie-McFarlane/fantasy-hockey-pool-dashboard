@@ -32,7 +32,8 @@ def move(row, owner, outgoing, incoming, date=None):
 
 
 def verify_scenario(browser, base, width):
-    page = browser.new_page(viewport={"width": width, "height": 900})
+    phone = width <= 400
+    page = browser.new_page(viewport={"width": width, "height": 900}, is_mobile=phone, has_touch=phone)
     page.set_default_timeout(8000)
     errors, requests = [], []
     page.on("pageerror", lambda error: errors.append(error.stack or str(error)))
@@ -49,6 +50,25 @@ def verify_scenario(browser, base, width):
     expect(panel.locator("form")).to_be_visible()
     row = panel.locator("fieldset").nth(0)
     apply = panel.get_by_role("button", name="Apply scenario")
+    if phone:
+        expect(row.locator(".wi-help")).to_be_hidden()
+        layout = row.evaluate("""el => {
+          const grid = el.querySelector('.wi-fields').getBoundingClientRect();
+          const controls = [...el.querySelectorAll('.wi-fields input, .wi-fields select')];
+          const rects = controls.map(control => control.getBoundingClientRect());
+          const fits = rects.every(r => r.left >= grid.left - 1 && r.right <= grid.right + 1 && r.height >= 44);
+          const shareRow = Math.abs(rects[0].top - rects[1].top) < 1;
+          const widePickers = rects.slice(2).every(r => Math.abs(r.width - grid.width) < 1);
+          const readableControls = controls.every(control => {
+            const style = getComputedStyle(control);
+            return parseFloat(style.fontSize) >= 16 && parseInt(style.fontWeight, 10) === 400;
+          });
+          const touchActions = [...el.closest('form').querySelectorAll('.wi-actions button')]
+            .every(button => button.getBoundingClientRect().height >= 44);
+          return {fits, shareRow, widePickers, readableControls, touchActions};
+        }""")
+        assert layout == {"fits": True, "shareRow": width > 360, "widePickers": True,
+                          "readableControls": True, "touchActions": True}, layout
 
     move(row, "pool-01", "1", "13")
     apply.click()
@@ -136,7 +156,7 @@ def main():
             try:
                 with sync_playwright() as playwright:
                     browser = playwright.chromium.launch()
-                    for width in (1280, 390):
+                    for width in (1280, 390, 320):
                         verify_scenario(browser, base, width)
                     page = browser.new_page()
                     errors = []

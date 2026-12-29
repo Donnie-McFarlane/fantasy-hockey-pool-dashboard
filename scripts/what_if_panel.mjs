@@ -94,7 +94,7 @@ export async function mountWhatIf(root, pool, onChange) {
     date.value = row.date;
     const owner = element("select");
     owner.required = true;
-    owner.add(option("", "Choose a contestant"));
+    owner.add(option("", "Select"));
     for (const id of ids) owner.add(option(id, owners[id]));
     owner.value = row.contestantId;
     const from = element("select");
@@ -115,10 +115,11 @@ export async function mountWhatIf(root, pool, onChange) {
       const found = searchData.filter(entry => entry.id !== selected && tokens.every(token => entry.search.includes(token)));
       for (const entry of found.slice(0, 60)) incoming.add(option(entry.id, entry.label));
       incoming.value = selected || "";
-      help.textContent = found.length > 60 ? "Showing 60 matches. Narrow the search to see more."
-        : found.length ? "" : selected ? "" : "No players match.";
+      help.textContent = !query ? "" : found.length > 60 ? "Showing 60 matches. Narrow the search to see more."
+        : found.length || selected ? "" : "No players match.";
     }
     const help = element("small");
+    help.className = "wi-help";
     search.addEventListener("input", () => matches(search.value));
     date.addEventListener("change", () => { row.date = date.value; changed(); });
     owner.addEventListener("change", () => {
@@ -130,7 +131,7 @@ export async function mountWhatIf(root, pool, onChange) {
     incoming.addEventListener("change", () => { row.addPlayerId = Number(incoming.value); changed(); });
     const remove = element("button", "Remove row");
     remove.type = "button";
-    remove.className = "secondary-btn";
+    remove.className = "secondary-btn wi-remove";
     remove.addEventListener("click", () => {
       editorRows = editorRows.filter(entry => entry.item !== item);
       item.remove();
@@ -138,8 +139,17 @@ export async function mountWhatIf(root, pool, onChange) {
       changed();
       add.focus();
     });
-    item.append(heading, labeled("Effective date", date), labeled("Contestant", owner), labeled("Outgoing player", from),
-      labeled("Find an NHL player", search), labeled("Incoming player", incoming), help, remove);
+    const fields = element("div");
+    fields.className = "wi-fields";
+    const searchField = labeled("Find an NHL player", search);
+    help.id = search.getAttribute("aria-labelledby") + "-help";
+    search.setAttribute("aria-describedby", help.id);
+    fields.append(labeled("Effective date", date), labeled("Contestant", owner), labeled("Outgoing player", from),
+      searchField, labeled("Incoming player", incoming));
+    const footer = element("div");
+    footer.className = "wi-row-footer";
+    footer.append(help, remove);
+    item.append(heading, fields, footer);
     list.append(item);
     editorRows.push({ row, item, from, heading, incoming });
     matches("");
