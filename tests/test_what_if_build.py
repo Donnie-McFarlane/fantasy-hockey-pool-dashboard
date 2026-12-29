@@ -18,8 +18,8 @@ from prepare_roster_batch import prepare_batch, read_changes, write_encrypted_ar
 def fixture():
     dates = ["2026-09-29", "2026-09-30", "2026-10-01"]
     names = [f"Fixture {index:02}" for index in range(1, 12)]
-    first = [[1, "TOR", 1, 0, 1], [13, "MTL", 1, 0, 1], [250, "TOR", 2, 0, 1]]
-    last = [[1, "TOR", 0, 0, 1], [13, "MTL", 1, 2, 1], [250, "TOR", 3, 0, 1]]
+    first = [[1, "TOR", 1, 0, 1], [13, "MTL", 1, 0, 1], [250, "TOR", 2, 0, 1], [251, "TOR", 0, 3, 1]]
+    last = [[1, "TOR", 0, 0, 1], [13, "MTL", 1, 2, 1], [250, "TOR", 3, 0, 1], [252, "TOR", 0, 0, 1]]
     contestants, draft, board = [], [], []
     for index, name in enumerate(names):
         slots, players = [], []
@@ -40,7 +40,7 @@ def fixture():
         entry[names[0]] = entry[names[1]] = 1
     history[-1][names[1]] = 4
     catalogue = {str(pid): {"name": f"Fixture player {pid}", "position": "C", "lastBoxscoreTeam": "TOR",
-                           "rawMarker": "DERIVED ONLY"} for pid in (1, 13, 250)}
+                           "rawMarker": "DERIVED ONLY"} for pid in (1, 13, *range(250, 272))}
     return {
         "start": dates[0], "end": dates[-1], "days": len(dates), "benchmarkPointsPerDay": 4.5,
         "discrepancies": [], "history": history, "contestants": contestants,

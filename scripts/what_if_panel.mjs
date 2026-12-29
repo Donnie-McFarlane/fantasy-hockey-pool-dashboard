@@ -1,5 +1,5 @@
 import { scoreSeason } from "./scoring.mjs";
-import { makeComparison, rosterBeforeSubstitution, verifyDashboardBaseline } from "./what_if.mjs";
+import { incomingPlayerChoices, loadScoringPayload, makeComparison, rosterBeforeSubstitution, verifyDashboardBaseline } from "./what_if.mjs";
 
 function key(value) {
   return value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
@@ -26,9 +26,7 @@ function labeled(label, control) {
 }
 
 export async function mountWhatIf(root, pool, onChange) {
-  const response = await fetch(new URL("./scoring.json", import.meta.url), { cache: "no-store" });
-  if (!response.ok) throw new Error("The protected scoring data could not be loaded.");
-  const payload = await response.json();
+  const payload = await loadScoringPayload(pool);
   const actual = scoreSeason(payload.scoring, payload.rosters);
   verifyDashboardBaseline(pool, payload, actual);
   const ids = payload.rosters.originalDraft.map(({ id }) => id);
@@ -37,12 +35,11 @@ export async function mountWhatIf(root, pool, onChange) {
   for (const player of pool.playerBoard.rows) {
     profiles[player.id] ??= { name: player.name, position: player.pos, lastBoxscoreTeam: player.team };
   }
-  const searchData = Object.entries(payload.catalogue).map(([id, profile]) => ({
-    id: Number(id),
-    label: [profile.name, profile.lastBoxscoreTeam, profile.position].filter(Boolean).join(" · "),
-    search: key([profile.name, profile.lastBoxscoreTeam, profile.position, id].join(" ")),
-  })).sort((a, b) => a.label.localeCompare(b.label, "en-CA"));
-  const choices = new Map(searchData.map(entry => [entry.id, entry.label]));
+  const searchData = incomingPlayerChoices(payload, pool.playerBoard.start).map(({ id, profile, nhl }) => ({
+    id,
+    label: [profile.name, nhl.points + " pts", profile.currentTeam ?? profile.lastBoxscoreTeam, profile.position].filter(Boolean).join(" · "),
+    search: key([profile.name, profile.currentTeam ?? profile.lastBoxscoreTeam, profile.position, id].join(" ")),
+  }));
   const playerName = id => profiles[id]?.name ?? `NHL #${id}`;
   const form = root.querySelector("form");
   const list = root.querySelector(".wi-edits");
@@ -66,11 +63,11 @@ export async function mountWhatIf(root, pool, onChange) {
   }
 
   function updateOutgoing() {
-    const edits = values();
+    const effectiveDate = row => row.date >= pool.start && row.date <= pool.end ? row.date : pool.start;
     const byDate = new Map();
-    for (const { row, from } of editorRows) {
-      const date = row.date >= pool.start && row.date <= pool.end ? row.date : pool.start;
-      if (!byDate.has(date)) byDate.set(date, rosterBeforeSubstitution(payload, edits, date));
+    for (const { row, from, refreshIncoming } of [...editorRows].sort((a,b) => effectiveDate(a.row).localeCompare(effectiveDate(b.row)))) {
+      const date = effectiveDate(row);
+      if (!byDate.has(date)) byDate.set(date, rosterBeforeSubstitution(payload, values(), date));
       const roster = byDate.get(date).find(({ id }) => id === row.contestantId);
       from.replaceChildren(option("", "Choose a player"));
       for (const { playerId } of roster?.slots ?? []) from.add(option(playerId, playerName(playerId)));
@@ -79,6 +76,7 @@ export async function mountWhatIf(root, pool, onChange) {
       }
       from.value = row.removePlayerId || "";
       from.disabled = !row.contestantId;
+      refreshIncoming(new Set(byDate.get(date).flatMap(({ slots }) => slots.map(slot => slot.playerId))));
     }
   }
 
@@ -106,21 +104,40 @@ export async function mountWhatIf(root, pool, onChange) {
     search.type = "search";
     search.autocomplete = "off";
     search.placeholder = "Search name or team";
-    function matches(input) {
-      const query = key(input);
-      const selected = row.addPlayerId;
-      incoming.replaceChildren(option("", "Choose a player"));
-      if (selected) incoming.add(option(selected, choices.get(selected)));
-      const tokens = query.split(/\s+/).filter(Boolean);
-      const found = searchData.filter(entry => entry.id !== selected && tokens.every(token => entry.search.includes(token)));
-      for (const entry of found.slice(0, 60)) incoming.add(option(entry.id, entry.label));
-      incoming.value = selected || "";
-      help.textContent = !query ? "" : found.length > 60 ? "Showing 60 matches. Narrow the search to see more."
-        : found.length || selected ? "" : "No players match.";
-    }
+    const undraftedOnly = element("input");
+    undraftedOnly.type = "checkbox";
+    const filterLabel = element("label");
+    filterLabel.className = "wi-undrafted";
+    filterLabel.append(undraftedOnly, element("span", "Undrafted only"));
+    let occupied = new Set(), clearedSelection = false;
     const help = element("small");
     help.className = "wi-help";
-    search.addEventListener("input", () => matches(search.value));
+    help.setAttribute("role", "status");
+    function matches() {
+      const tokens = key(search.value).split(/\s+/).filter(Boolean);
+      const eligible = searchData.filter(entry => !undraftedOnly.checked || !occupied.has(entry.id));
+      // A selection remains visible while searching, but never bypasses the roster filter.
+      if (undraftedOnly.checked && occupied.has(row.addPlayerId)) { row.addPlayerId = 0; clearedSelection = true; }
+      const selected = row.addPlayerId;
+      const found = eligible.filter(entry => tokens.every(token => entry.search.includes(token)));
+      const shown = found.slice(0, 60);
+      if (selected && !shown.some(entry => entry.id === selected)) {
+        const entry = eligible.find(entry => entry.id === selected);
+        if (entry) shown.push(entry);
+        shown.sort((a, b) => searchData.indexOf(a) - searchData.indexOf(b));
+      }
+      incoming.replaceChildren(option("", "Choose a player"));
+      for (const entry of shown) incoming.add(option(entry.id, entry.label));
+      incoming.value = selected || "";
+      help.textContent = clearedSelection ? "Selection cleared: player is already on a roster." : found.length > 60 ? "Showing top 60 matches by season points. Narrow the search to see more."
+        : found.length ? "" : "No players match.";
+    }
+    function refreshIncoming(nextOccupied) {
+      occupied = nextOccupied;
+      matches();
+    }
+    search.addEventListener("input", () => { clearedSelection = false; matches(); });
+    undraftedOnly.addEventListener("change", () => { clearedSelection = false; changed(); });
     date.addEventListener("change", () => { row.date = date.value; changed(); });
     owner.addEventListener("change", () => {
       row.contestantId = owner.value;
@@ -128,7 +145,7 @@ export async function mountWhatIf(root, pool, onChange) {
       changed();
     });
     from.addEventListener("change", () => { row.removePlayerId = Number(from.value); changed(); });
-    incoming.addEventListener("change", () => { row.addPlayerId = Number(incoming.value); changed(); });
+    incoming.addEventListener("change", () => { clearedSelection = false; row.addPlayerId = Number(incoming.value); changed(); });
     const remove = element("button", "Remove row");
     remove.type = "button";
     remove.className = "secondary-btn wi-remove";
@@ -148,11 +165,10 @@ export async function mountWhatIf(root, pool, onChange) {
       searchField, labeled("Incoming player", incoming));
     const footer = element("div");
     footer.className = "wi-row-footer";
-    footer.append(help, remove);
+    footer.append(filterLabel, help, remove);
     item.append(heading, fields, footer);
     list.append(item);
-    editorRows.push({ row, item, from, heading, incoming });
-    matches("");
+    editorRows.push({ row, item, from, heading, incoming, refreshIncoming });
     return date;
   }
 
