@@ -162,7 +162,7 @@ jobs:
         if: steps.gate.outputs.run == 'true' && inputs.roster_action != 'review'
         env:
           FOUNDATION_ENABLED: ${{ vars.FOUNDATION_ENABLED || 'true' }}
-          ROSTER_UPLOAD_ENABLED: ${{ vars.ROSTER_UPLOAD_ENABLED || 'false' }}
+          ROSTER_UPLOAD_ENABLED: ${{ vars.ROSTER_UPLOAD_ENABLED || 'true' }}
           ROSTER_ACTION: ${{ inputs.roster_action || 'refresh' }}
           ROSTER_CONFIRMATION: ${{ inputs.roster_confirmation }}
           EXPECTED_THROUGH: ${{ steps.gate.outputs.through }}
@@ -233,7 +233,7 @@ jobs:
           CONTESTANT_NAMES: ${{ secrets.CONTESTANT_NAMES }}
           WHAT_IF_ENABLED: ${{ vars.WHAT_IF_ENABLED || 'true' }}
           FOUNDATION_ENABLED: ${{ vars.FOUNDATION_ENABLED || 'true' }}
-          ROSTER_UPLOAD_ENABLED: ${{ vars.ROSTER_UPLOAD_ENABLED || 'false' }}
+          ROSTER_UPLOAD_ENABLED: ${{ vars.ROSTER_UPLOAD_ENABLED || 'true' }}
         run: |
           umask 077
           args=()
