@@ -179,7 +179,7 @@ jobs:
         if: steps.gate.outputs.run == 'true'
         env:
           CONTESTANT_NAMES: ${{ secrets.CONTESTANT_NAMES }}
-          WHAT_IF_ENABLED: ${{ vars.WHAT_IF_ENABLED || 'false' }}
+          WHAT_IF_ENABLED: ${{ vars.WHAT_IF_ENABLED || 'true' }}
           FOUNDATION_ENABLED: ${{ vars.FOUNDATION_ENABLED || 'true' }}
         run: |
           args=()
