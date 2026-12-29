@@ -35,6 +35,31 @@ function summarizePlayerLines(days) {
   return byOwner;
 }
 
+const seasonFacts = new WeakMap();
+function nhlSeasonStats(scoring, weekStart) {
+  const cached = seasonFacts.get(scoring);
+  if (cached?.weekStart === weekStart) return cached.players;
+  const players = new Map();
+  for (const { date, games } of scoring.days) {
+    for (const [, lines] of games) {
+      for (const [id, , goals, assists, played] of lines) {
+        if (!played) continue;
+        if (!players.has(id)) players.set(id, { goals: 0, assists: 0, games: 0, points: 0, night: null, week: null });
+        const player = players.get(id);
+        const points = goals + assists;
+        player.goals += goals;
+        player.assists += assists;
+        player.games++;
+        player.points += points;
+        if (date === scoring.through) player.night = (player.night ?? 0) + points;
+        if (date >= weekStart) player.week = (player.week ?? 0) + points;
+      }
+    }
+  }
+  seasonFacts.set(scoring, { weekStart, players });
+  return players;
+}
+
 export function makeComparison(pool, payload, rows, actual = scoreSeason(payload.scoring, payload.rosters)) {
   const knownIds = new Set(Object.keys(payload.catalogue).map(Number));
   const hypothetical = scoreSeason(payload.scoring, payload.rosters, 12, scenarioBatches(rows, knownIds));
@@ -58,6 +83,8 @@ function projectComparison(pool, payload, actual, hypothetical) {
   const history = hypothetical.days.map(day => ({ date: day.date, "Median Pace": day.benchmark, ...named(day.cumulative) }));
   const ranks = hypothetical.days.map(day => named(day.rank));
   const schedule = pool.playerBoard;
+  const nhl = nhlSeasonStats(payload.scoring, schedule.start);
+  const noAppearances = { goals: 0, assists: 0, games: 0, points: 0, night: null, week: null };
   const officialRows = new Map(schedule.rows.map(row => [row.id, row]));
   for (const row of schedule.rows.filter(row => row.current !== false)) officialRows.set(row.id,row);
   const week = summarizePlayerLines(hypothetical.days.filter(day => day.date >= schedule.start));
@@ -75,8 +102,11 @@ function projectComparison(pool, payload, actual, hypothetical) {
       const dayPoints = night.get(id)?.get(playerId) ?? null;
       boardRows.push({
         ...official, id: playerId, name: official?.name ?? profile?.name ?? `NHL #${key}`,
-        owner: names[id], team: official?.team ?? profile?.lastBoxscoreTeam ?? "",
+        owner: names[id], team: profile?.currentTeam ?? official?.team ?? profile?.lastBoxscoreTeam ?? "",
         pos: official?.pos ?? profile?.position ?? "—", round,
+        injury: profile?.injury ?? official?.injury ?? null,
+        tonight: profile?.tonight ?? official?.tonight ?? null,
+        nhl: nhl.get(playerId) ?? noAppearances,
         total: totals.points, pointsPerGame: totals.games ? totals.points / totals.games : null,
         goals: totals.goals, assists: totals.assists, games: totals.games,
         night: dayPoints, playedLastNight: dayPoints !== null,
@@ -87,7 +117,7 @@ function projectComparison(pool, payload, actual, hypothetical) {
   const projectedKeys = new Set(boardRows.map(row => JSON.stringify([row.owner, row.id])));
   for (const row of schedule.rows) {
     if (!projectedKeys.has(JSON.stringify([row.owner, row.id]))) {
-      boardRows.push({ ...row, total: 0, pointsPerGame: null, goals: 0, assists: 0, games: 0,
+      boardRows.push({ ...row, nhl: nhl.get(row.id) ?? noAppearances, total: 0, pointsPerGame: null, goals: 0, assists: 0, games: 0,
         night: null, week: null, playedLastNight: false, current: false, officialOnly: true });
     }
   }

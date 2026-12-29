@@ -53,7 +53,8 @@ def main(checkpoint, *, foundation=False, validate_only=False, rebuild=False):
         if foundation:
             rosters, scoring = prepare_foundation(updated, rebuild=rebuild)
             recent = recent_roster_rows(scoring, updated)
-        updated["playerBoard"] = build(updated, folder, reconcile=True, recent_rows=recent)
+        updated["playerBoard"] = build(updated, folder, reconcile=True, recent_rows=recent,
+                                       catalogue=scoring["catalogue"] if foundation else None)
         if foundation:
             validate_foundation(updated, rosters, scoring)
             updated["rosterState"] = rosters

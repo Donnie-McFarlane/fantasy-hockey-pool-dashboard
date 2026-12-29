@@ -27,12 +27,20 @@ try {
     removePlayerId: contestants[0].slots[0].playerId, addPlayerId: incoming,
   }], actual);
   const board = hypothetical.pool.playerBoard.rows;
+  const added = board.find(row => row.owner === hypothetical.pool.contestants[0].name && row.id === incoming);
+  const nhlLines = payload.scoring.days.flatMap(({ games }) => games.flatMap(([, players]) =>
+    players.filter(([id, , , , played]) => id === incoming && played)));
+  assert.equal(added.nhl.games, nhlLines.length);
+  assert.equal(added.nhl.goals, nhlLines.reduce((sum, line) => sum + line[2], 0));
+  assert.equal(added.nhl.assists, nhlLines.reduce((sum, line) => sum + line[3], 0));
+  assert.equal(added.total, added.nhl.night ?? 0);
   for (const contestant of hypothetical.pool.contestants) {
     const rows = board.filter(row => row.owner === contestant.name);
     assert.equal(rows.reduce((sum, row) => sum + row.total, 0), contestant.actualPoints);
     assert.equal(rows.filter(row => row.current).length, 12);
   }
   console.log(`Protected What If build verified for ${actual.days.length} dates and ${contestants.length} rosters.`);
+  console.log("Confirmed NHL season totals and cutoff-date pool credit use separate scoring windows.");
 } catch (error) {
   console.error(`Protected What If validation failed (${error.name}).`);
   process.exitCode = 1;

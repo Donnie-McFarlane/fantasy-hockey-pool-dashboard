@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light">
 <title>DonniesPool 2027</title>
 <style>
-  :root { color-scheme: light; --ink:#142439; --muted:#65748b; --border:#e1e9f1; --surface:#fff; --canvas:#f5f8fc; --accent:#1476d4; --gap:16px; --panel-pad:20px; }
+  :root { color-scheme: light; --ink:#142439; --muted:#65748b; --border:#e1e9f1; --surface:#fff; --canvas:#f5f8fc; --accent:#1476d4; --gap:16px; --panel-pad:20px; --wi-panel:#edf5fd; --wi-border:#cadef1; --wi-ink:#235f93; }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--canvas); color:var(--ink); font-family:Inter,ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; -webkit-font-smoothing:antialiased; }
   .masthead { background:linear-gradient(120deg,#0b2945,#123c63 65%,#16648a); color:#fff; padding:38px 24px 34px; overflow:hidden; position:relative; }
@@ -27,9 +27,10 @@
   .metric-number { font-size:clamp(22px,3vw,32px); font-weight:820; letter-spacing:-.025em; line-height:1.1; font-variant-numeric:tabular-nums; }
   .metric-foot { color:#687a8d; font-size:12px; margin-top:5px; }
   .daily-panel { margin-bottom:var(--gap); }
-  #what-if { margin-bottom:var(--gap); }
+  #what-if { margin-bottom:var(--gap); background:var(--wi-panel); border-color:var(--wi-border); }
   #what-if summary { cursor:pointer; min-height:44px; padding:9px 0; line-height:1.5; }
   #what-if summary h2 { display:inline; margin-inline:6px; }
+  .wi-new { display:inline-block; margin-inline-start:4px; padding:2px 7px; border:1px solid #bed5ea; border-radius:999px; color:var(--wi-ink); background:#e4eff9; font-size:10px; font-weight:750; }
   .wi-indicator { display:inline-block; color:#195b91; background:#e7f2fb; border-radius:16px; padding:3px 9px; font-size:11px; font-weight:750; white-space:nowrap; }
   .wi-edits { display:grid; gap:10px; margin:12px 0; }
   .wi-row { min-inline-size:0; margin:0; padding:9px 12px 12px; border:1px solid var(--border); border-radius:10px; background:#f9fbfe; }
@@ -56,6 +57,11 @@
   .wi-delta { display:inline-block; margin-inline-start:5px; color:#4b6076; font-size:.73rem; font-weight:750; }
   .wi-delta.favourable { color:#12705a; }
   .wi-delta.unfavourable { color:#a32235; }
+  .scenario-notes :is(.wi-delta,.wi-actual,.wi-key,.wi-change) {
+    color:var(--wi-ink); font-size:.73rem; font-weight:750;
+    text-decoration:underline; text-underline-offset:.14em;
+  }
+  .scenario-notes #player-board .wi-change { color:var(--wi-ink); }
   .wi-summary { overflow-x:auto; margin-top:12px; }
   .wi-summary table { min-width:680px; }
   .wi-summary caption { text-align:left; font-weight:750; margin-bottom:7px; }
@@ -323,8 +329,7 @@ __ECHARTS_LIB__
 <div class="wi-summary" id="rosterComparisonSummary" hidden></div>
 <section class="panel" id="what-if" hidden>
   <details>
-    <summary><h2 class="section-title">What If</h2><span class="wi-indicator" hidden>Scenario active</span></summary>
-    <p class="panel-subtitle">Try roster changes from opening day or a later date. Give both sides of a trade the same date and apply them together. Reload to clear the scenario.</p>
+    <summary><h2 class="section-title">What if..?</h2><span class="wi-new">new</span> <span class="wi-indicator" hidden>Scenario active</span></summary>
     <p class="wi-loading panel-subtitle" role="status">Loading scoring history…</p>
     <form autocomplete="off" hidden>
       <div class="wi-edits"></div>
@@ -337,7 +342,7 @@ __ECHARTS_LIB__
       <p class="wi-error" role="alert"></p>
       <p class="wi-status" role="status"></p>
     </form>
-    <div class="wi-summary" id="wiSummary" role="region" aria-label="What If comparison" tabindex="0" hidden></div>
+    <div class="wi-summary" id="wiSummary" role="region" aria-label="What if..? comparison" tabindex="0" hidden></div>
   </details>
 </section>
 <section class="panel daily-panel" aria-label="Latest daily scoring and standings update">
@@ -462,7 +467,7 @@ __ECHARTS_LIB__
       <div id="chart" role="img" aria-label="Interactive line chart of 11 fantasy hockey contestants' cumulative points through the latest recorded NHL day"></div>
       <div id="endLabelLayer" class="end-label-layer" aria-hidden="true"><svg id="endLabelLinks" class="end-label-links"></svg></div>
     </div>
-    <p class="wi-key" id="wiLineKey" hidden><span class="dash-key"></span> Official · <span class="solid-key"></span> <span id="wiLineLabel">What If</span></p>
+    <p class="wi-key" id="wiLineKey" hidden><span class="dash-key"></span> Official · <span class="solid-key"></span> <span id="wiLineLabel">What if..?</span></p>
     <p class="benchmark-note"><span class="dash-key"></span><span id="benchmarkExplanation"><strong>Fixed benchmark:</strong> 4.5 points per calendar day, starting at zero on opening day. This is a reference pace.</span></p>
     <div class="legend-head"><h2>Contestants <span id="selectionCount" style="font-weight:500;color:#8795a6">(11 of 11 shown · tap to hide/show)</span></h2><button type="button" class="secondary-btn" id="showAll">Show everyone</button></div>
     <div class="legend-grid" id="legend"></div>
@@ -477,7 +482,7 @@ __ECHARTS_LIB__
       <span class="rank-period" id="rankPeriod">Full selected period</span>
     </div>
     <div class="rank-change-grid" id="rankChanges" aria-live="polite"></div>
-    <p class="standings-note">Green ▲ indicates a rise toward first place; red ▼ indicates a drop. Rankings account for all 11 contestants.</p>
+    <p class="standings-note">▲ signals a rise toward first place. ▼ signals a drop. Rankings account for all 11 contestants.</p>
   </section>
   <section class="below">
     <div class="panel" aria-label="Points earned in the selected date range">
@@ -558,7 +563,8 @@ __ECHARTS_LIB__
 const POOL = __DATA_JSON__;
 let view = POOL;
 let comparison = null;
-let projectionLabel = "What If";
+const scenarioLabel = "What if..?";
+let projectionLabel = scenarioLabel;
 let activeScenario = null;
 let officialViewMode = "official";
 document.getElementById("roster-form-link").hidden = !POOL.rosterUpload;
@@ -570,7 +576,7 @@ const sign = (value, decimals=0) => {
   return (rounded>0?"+":"")+rounded.toFixed(decimals).replace(/^-0(?:\.0+)?$/, "0");
 };
 const htmlText = value => String(value).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
-function addDelta(target, value, official, { decimals=0, unit="", lower=false, percent=false }={}) {
+function addDelta(target, value, official, { decimals=0, unit="", lower=false, percent=false, rank=false }={}) {
   if (!comparison || value === official) return;
   const delta=document.createElement("span");
   delta.className="wi-delta";
@@ -579,9 +585,11 @@ function addDelta(target, value, official, { decimals=0, unit="", lower=false, p
     delta.classList.add((lower?-change:change)>0 ? "favourable" : "unfavourable");
   }
   const relative=percent ? (official ? " ("+sign(100*change/official,1)+"%)" : " (% N/A)") : "";
-  delta.textContent=change==null ? "Official "+(official??"—")
+  const formatted=n=>n==null?"—":n.toFixed(decimals)+unit;
+  delta.textContent=change==null ? "Official "+formatted(official)
+    : rank ? (change<0?"↑ ":"↓ ")+Math.abs(change)
     : sign(change,decimals)+unit+relative;
-  delta.title="Official "+(official==null?"—":official.toFixed(decimals))+unit+" · "+projectionLabel+" "+(value==null?"—":value.toFixed(decimals))+unit;
+  delta.title="Official "+formatted(official)+" · "+projectionLabel+" "+formatted(value);
   delta.setAttribute("aria-label",delta.textContent+"; "+delta.title);
   target.append(delta);
 }
@@ -686,14 +694,16 @@ const option = {
       const day=fmtDate(items[0].axisValue);
       const entries=items.map(item=>{
         const series=datasets.find(s=>s.name===item.seriesName);
-        return {name:series?.label??item.seriesName,value:item.data?.[1],color:item.color};
+        const related=series?.owner && datasets.some(candidate=>candidate.id==="official-"+series.owner);
+        return {name:series?.label??item.seriesName,value:item.data?.[1],color:item.color,related};
       })
         .filter(x=>Number.isFinite(x.value)).sort((a,b)=>b.value-a.value);
       return '<div style="font-weight:800;font-size:12px;margin-bottom:7px">'+day+
         '<span style="font-weight:500;font-size:10px;color:#63768b"> · '+(displayMode==="rate"?"season-to-date pts/day":"total points")+'</span></div>'+
         entries.map(e=>'<div style="display:flex;gap:12px;align-items:center;justify-content:space-between;margin:4px 0">'+
           '<span style="display:flex;gap:6px;align-items:center"><i style="background:'+e.color+';width:8px;height:8px;border-radius:50%;display:inline-block"></i>'+
-          htmlText(e.name)+'</span><b>'+(displayMode==="rate"?e.value.toFixed(2):e.value.toFixed(0))+'</b></div>').join("");
+          (e.related?'<span class="wi-actual">'+htmlText(e.name)+'</span>':htmlText(e.name))+'</span><b'+
+          (e.related?' class="wi-actual"':'')+'>'+(displayMode==="rate"?e.value.toFixed(2):e.value.toFixed(0))+'</b></div>').join("");
     }
   },
   xAxis:{
@@ -723,14 +733,17 @@ bars.setOption({
   tooltip:{trigger:"axis",axisPointer:{type:"shadow"},confine:true,formatter(items){
     const entries=items.filter(p=>p.data?.earnedPoints!=null);
     if(!entries.length)return "";
-    return "<b>"+htmlText(entries[0].name)+"</b><br>"+entries.map(p=>
-      (comparison?(p.seriesName==="Official"?"Official":projectionLabel)+" · ":"")+p.data.earnedPoints+" pts · "+(p.data.earnedPoints/p.data.days).toFixed(2)+" pts/day").join("<br>");
+    return "<b>"+htmlText(entries[0].name)+"</b><br>"+entries.map(p=>{
+      const text=(comparison?(p.seriesName==="Official"?"Official":projectionLabel)+" · ":"")+p.data.earnedPoints+
+        " pts · "+(p.data.earnedPoints/p.data.days).toFixed(2)+" pts/day";
+      return entries.length>1?'<span class="wi-actual">'+htmlText(text)+'</span>':htmlText(text);
+    }).join("<br>");
   }},
   xAxis:{type:"value",min:0,max:260,axisLabel:{color:"#72839a",fontSize:10},axisLine:{show:false},axisTick:{show:false},splitLine:{show:true,lineStyle:{color:"#e7edf4"}}},
   yAxis:{type:"category",data:people.map(p=>p.name),inverse:true,axisLabel:{color:"#34516d",fontSize:12,fontWeight:650},axisLine:{show:false},axisTick:{show:false}},
   series:[
     {name:"Official",type:"bar",barMaxWidth:20,barGap:"-100%",barCategoryGap:"32%",data:[],z:4},
-    {name:"What If",type:"bar",barMaxWidth:20,barGap:"-100%",itemStyle:{borderRadius:[0,4,4,0]},label:{show:true,position:"right",distance:5,color:"#233d59",fontSize:11,fontWeight:750,formatter:p=>displayMode==="rate"?p.value.toFixed(2):String(p.value)},data:[]},
+    {name:scenarioLabel,type:"bar",barMaxWidth:20,barGap:"-100%",itemStyle:{borderRadius:[0,4,4,0]},label:{show:true,position:"right",distance:5,color:"#233d59",fontSize:11,fontWeight:750,formatter:p=>displayMode==="rate"?p.value.toFixed(2):String(p.value)},data:[]},
   ]
 });
 const legendEl=document.getElementById("legend");
@@ -773,7 +786,7 @@ function renderStandings(){
       '<td class="numeric '+(behindMoney===0?"in-money":"")+'">'+behindMoney+'</td>'+
       '<td class="numeric '+(delta>=0?"positive":"negative")+'">'+fmtDelta(delta)+'</td>';
     tr.children[1].appendChild(document.createTextNode(name));
-    addDelta(tr.children[0],currentRanks[name],officialRanks.at(-1)[name],{unit:" rank",lower:true});
+    addDelta(tr.children[0],currentRanks[name],officialRanks.at(-1)[name],{unit:" rank",lower:true,rank:true});
     addDelta(tr.children[2],person.actualPoints,actual,{unit:" pts",percent:true});
     addDelta(tr.children[3],behindLeader,officialPeople[0].actualPoints-actual,{unit:" pts",lower:true});
     addDelta(tr.children[4],behindMoney,Math.max(0,officialPeople[2].actualPoints-actual),{unit:" pts",lower:true});
@@ -905,6 +918,7 @@ function renderPuckBoard(start,end){
       const td=document.createElement("td");
       td.className=points===0?"zero":"";
       const rankShift=day>0?ranksByDay[day-1][person.name]-ranksByDay[day][person.name]:0;
+      const officialShift=day>0?officialRanks[day-1][person.name]-officialRanks[day][person.name]:0;
       const rankDescription=rankShift>0?", rose "+rankShift+" rank"+(rankShift===1?"":"s")
         :rankShift<0?", fell "+(-rankShift)+" rank"+(rankShift===-1?"":"s"): ", rank unchanged";
       td.setAttribute("aria-label",person.name+" scored "+points+" point"+(points===1?"":"s")+" on "+record.date+rankDescription+
@@ -918,6 +932,7 @@ function renderPuckBoard(start,end){
       if(rankShift!==0){
         const move=document.createElement("span");
         move.className="rank-move "+(rankShift>0?"rank-up":"rank-down");
+        if(comparison&&rankShift!==officialShift)move.classList.add("wi-change");
         move.title=(rankShift>0?"Up ":"Down ")+Math.abs(rankShift)+" ranking place"+(Math.abs(rankShift)===1?"":"s");
         move.setAttribute("aria-hidden","true");
         const arrow=document.createElement("span");
@@ -942,7 +957,6 @@ function renderPuckBoard(start,end){
       td.appendChild(heading);
       td.appendChild(pucks);
       if(comparison){
-        const officialShift=day>0?officialRanks[day-1][person.name]-officialRanks[day][person.name]:0;
         addDelta(td,points,earned(POOL.history,day,person.name),{unit:" pts"});
         addDelta(td,rankShift,officialShift,{unit:" places"});
       }
@@ -1000,6 +1014,7 @@ function renderRankChanges(begin,finish){
     if(changed){
       addOfficial(item,"#"+officialRanks[prior][person.name]+" → #"+officialRanks[finish][person.name]);
       addDelta(item,movement,officialMove,{unit:" places"});
+      if(movement!==officialMove)direction.classList.add("wi-change");
     }
     items.push(item);
   }
@@ -1297,7 +1312,9 @@ function renderDailyUpdate(){
       move.textContent=(entry.change>0?"▲ ":"▼ ")+Math.abs(entry.change);
       row.append(dot,name,move);
       if(comparison&&entry.dateIndex>0){
-        addDelta(row,entry.change,officialRanks[entry.dateIndex-1][entry.name]-officialRanks[entry.dateIndex][entry.name],{unit:" places"});
+        const official=officialRanks[entry.dateIndex-1][entry.name]-officialRanks[entry.dateIndex][entry.name];
+        if(entry.change!==official)move.classList.add("wi-change");
+        addDelta(row,entry.change,official,{unit:" places"});
       }
       movers.appendChild(row);
     }
@@ -1360,7 +1377,7 @@ function renderDailyUpdate(){
     points.className="money-points";
     points.textContent=person.actualPoints+" pts";
     addDelta(points,person.actualPoints,POOL.history.at(-1)[person.name]);
-    addDelta(place,placement,officialRanks.at(-1)[person.name],{unit:" rank",lower:true});
+    addDelta(place,placement,officialRanks.at(-1)[person.name],{unit:" rank",lower:true,rank:true});
     const dot=document.createElement("span");dot.className="name-dot";dot.style.background=colors[person.name];const upper=document.createElement("div");upper.className="money-top";upper.append(place,points);const lower=document.createElement("div");lower.className="money-bottom";lower.append(dot,name);row.append(upper,lower);
     money.appendChild(row);
   });
@@ -1383,9 +1400,10 @@ function renderDailyUpdate(){
 }
 renderDailyUpdate();
 requestAnimationFrame(fitYAxis);
-function showRosterProjection(next,{compare=true,label="What If"}={}){
+function showRosterProjection(next,{compare=true,label=scenarioLabel}={}){
   projectionLabel=label;
   comparison=compare?next:null;
+  document.body.classList.toggle("scenario-notes",Boolean(comparison)&&label===scenarioLabel);
   view=next?.pool??POOL;
   if(next&&!compare)view={...view,playerBoard:{...view.playerBoard,rows:view.playerBoard.rows.filter(row=>!row.officialOnly)}};
   people=next?view.contestants.slice().sort((a,b)=>b.actualPoints-a.actualPoints):officialPeople;
@@ -1454,7 +1472,7 @@ if(POOL.whatIf){
       });
     }catch{
       loading=false;
-      message.textContent="What If is unavailable. Close and reopen this panel to retry.";
+      message.textContent="What if..? is unavailable. Close and reopen this panel to retry.";
     }
   });
 }
@@ -1614,8 +1632,10 @@ if(POOL.whatIf){
       const key=rowKey(r);
       const official=officialByKey.get(key);
       const previousOwner=officialByPlayer.get(r.id)?.owner;
+      const displayed=r.officialOnly&&official?official:r;
       const tr=make("tr");
-      addDelta(cell(tr,"td",fmt(r.rank)),r.rank,official?.rank??null,{lower:true});
+      const rankCell=cell(tr,"td",fmt(displayed.rank));
+      if(official&&!r.officialOnly)addDelta(rankCell,r.rank,official.rank,{unit:" rank",lower:true,rank:true});
       const name=cell(tr,"td"),button=make("button",r.name);
       button.type="button";button.className="pb-player";button.setAttribute("aria-expanded",String(expanded===key));
       button.onclick=()=>{
@@ -1639,10 +1659,14 @@ if(POOL.whatIf){
         name.append(make("div",text));
         name.lastElementChild.className="wi-actual";
       }
-      if(r.current===false)name.append(make("small",r.officialOnly?"Official roster only":"Prior roster contribution"));
-      const selectedCell=cell(tr,"td",k==="delta"&&r.delta!=null?r.delta.toFixed(1):fmt(r[k]),"pb-selected");
+      if(r.current===false){
+        const note=make("small",r.officialOnly?"Official roster only":"Prior roster contribution");
+        if(comparison)note.className="wi-change";
+        name.append(note);
+      }
+      const selectedCell=cell(tr,"td",k==="delta"&&displayed.delta!=null?displayed.delta.toFixed(1):fmt(displayed[k]),"pb-selected");
       if(puckToggle.checked){
-        const value=r[k];
+        const value=displayed[k];
         selectedCell.replaceChildren();
         if(value==null)selectedCell.textContent="—";
         else {
@@ -1654,47 +1678,62 @@ if(POOL.whatIf){
           selectedCell.append(stack);
           if(Number(value)<0){const negative=make("small","Below average: "+value);selectedCell.append(negative);}
         }
-      }else if(k==="total")showSeason(selectedCell,r);
+      }else if(k==="total")showSeason(selectedCell,displayed);
       const priorPoints=official?.total??0;
-      addDelta(selectedCell,r[k]??null,k==="total"?priorPoints:official?.[k]??null,{decimals:k==="delta"?1:0});
-      const seasonCell=cell(tr,"td","","pb-extra pb-season-cell");showSeason(seasonCell,r);
+      const scoringValue=metric=>r.officialOnly&&["night","week"].includes(metric)&&official?.[metric]!=null?0:r[metric]??null;
+      if(!r.officialOnly||k!=="delta")addDelta(selectedCell,scoringValue(k),k==="total"?priorPoints:official?.[k]??null,{decimals:k==="delta"?1:0});
+      const seasonCell=cell(tr,"td","","pb-extra pb-season-cell");showSeason(seasonCell,displayed);
       addDelta(seasonCell,r.total,priorPoints,{percent:true});
       for(const metric of ["night","week","round","avg"]){
-        const value=r[metric]??null;
+        const value=displayed[metric]??null;
         const target=cell(tr,"td",metric==="avg"&&value!=null?value.toFixed(1):fmt(value),"pb-extra");
-        if(metric!=="round")addDelta(target,value,official?.[metric]??null,{decimals:metric==="avg"?1:0});
+        if(metric!=="round"&&!(r.officialOnly&&metric==="avg"))addDelta(target,scoringValue(metric),official?.[metric]??null,{decimals:metric==="avg"?1:0});
       }
-      const injury=r.tonight==null?"Unverified":r.injury||"Not listed";
-      const tonight=r.current===false?"—":r.tonight==null?"Unverified":r.tonight?"Yes":"No";
+      const injury=r.injury==null?"Unverified":r.injury||"Not listed";
+      const tonight=r.current===false&&!r.nhl?"—":r.tonight==null?"Unverified":r.tonight?"Yes":"No";
       cell(tr,"td",injury,"pb-extra");
       cell(tr,"td",tonight,"pb-extra");
       body.append(tr);
       if(expanded===key){
         const detail=make("tr");
         detail.className="pb-detail";
-        const td=cell(detail,"td","Season "+r.total+" · Last night "+fmt(r.night)+" · Last 7 days "+fmt(r.week));
+        const td=cell(detail,"td","");
         td.colSpan=10;
-        addDelta(td,r.total,priorPoints,{unit:" season pts",percent:true});
-        if(r.delta!=null)td.append(" · Round "+r.round+" average "+r.avg.toFixed(1)+" · "+
-          (r.best?"Round leader":r.delta<0?"Below round average":r.delta>0?"Above round average":"At round average"));
-        td.append(" · Injury "+injury+" · Scheduled tonight "+tonight);
-        if(comparison){
-          const baseline=comparison.actual.playerTotals[comparison.idsByName.get(r.owner)][r.id];
-          const rate=make("div",r.goals+" G · "+r.assists+" A · "+r.games+" GP · "+
-            (r.pointsPerGame==null?"—":r.pointsPerGame.toFixed(2))+" pts/gm");
-          addDelta(rate,r.pointsPerGame,baseline?.games?baseline.points/baseline.games:null,{decimals:2,unit:" pts/gm"});
-          td.append(rate);
+        if(r.nhl){
+          const statsText=stats=>stats.points+" pts · "+stats.goals+" G · "+stats.assists+" A · "+stats.games+" GP"+
+            (stats.games?" · "+(stats.points/stats.games).toFixed(2)+" pts/gm":"");
+          td.append(make("div","NHL season · "+statsText(r.nhl)),
+            make("div","NHL last night "+fmt(r.nhl.night)+" · Last 7 days "+fmt(r.nhl.week)));
+          const credited={points:r.total,goals:r.goals,assists:r.assists,games:r.games};
+          const credit=make("div",projectionLabel+" pool credit · "+(r.officialOnly?"0 pts":statsText(credited)));
+          if(comparison){
+            const baseline=comparison.actual.playerTotals[comparison.idsByName.get(r.owner)][r.id];
+            addDelta(credit,r.total,priorPoints,{unit:" pts",percent:true});
+            if(!baseline || ["points","goals","assists","games"].some(field=>baseline[field]!==credited[field])){
+              td.append(credit);
+              const previous=make("div","Official pool credit · "+(baseline?statsText(baseline):"0 pts"));
+              previous.className="wi-actual";
+              td.append(previous);
+            }else td.append(credit);
+          }else td.append(credit);
+        }else{
+          td.append(make("div","Season "+r.total+" · Last night "+fmt(r.night)+" · Last 7 days "+fmt(r.week)));
         }
+        if(displayed.delta!=null)td.append(make("div","Round "+displayed.round+" average "+displayed.avg.toFixed(1)+" · "+
+          (displayed.best?"Round leader":displayed.delta<0?"Below round average":displayed.delta>0?"Above round average":"At round average")));
+        td.append(make("div","Injury "+injury+" · Scheduled tonight "+tonight));
         const history=make("div");
         history.append(make("strong","Absence history"));
-        if(!r.absences?.length)history.append(make("div",r.tonight==null?"History unavailable":"No recorded absences"));
+        if(!r.absences?.length)history.append(make("div",Array.isArray(r.absences)?"No recorded absences":"No verified history available"));
         else for(const a of r.absences)history.append(make("div",a.initialDate+
           (a.lastDate&&a.lastDate!==a.initialDate?" – "+a.lastDate:"")+" · "+a.games+" game"+(a.games===1?"":"s")+" · "+a.icon+" "+a.code));
         td.append(history);body.append(detail);
       }
     }
     if(!filtered.length){const tr=make("tr");cell(tr,"td","No players match these filters.").colSpan=10;body.append(tr);}
-    nav.querySelector("span").textContent=filtered.length+" players · "+(page+1)+" / "+pages;
+    const officialOnly=filtered.filter(r=>r.officialOnly).length;
+    nav.querySelector("span").textContent=(filtered.length-officialOnly)+" players"+
+      (officialOnly?" · "+officialOnly+" official only":"")+" · "+(page+1)+" / "+pages;
     prev.disabled=page===0;next.disabled=page+1>=pages;
   }
   function reset(){page=0;expanded=null;render();}
