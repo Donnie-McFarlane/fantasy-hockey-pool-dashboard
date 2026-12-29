@@ -22,6 +22,8 @@ from email.utils import make_msgid
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from scripts.official_rosters import available_players, current_players, in_roster, roster_players
+
 from scripts.player_board import fetch
 from render_chart import POOL_URL, live_names, relabel
 
@@ -107,25 +109,29 @@ def top_picks(players):
 def summarize(pool, logs, first, last, draft, diagnostic=False):
     names=[c["name"] for c in pool["contestants"]]
     history={x["date"]:x for x in pool["history"]}
-    before={n:history[str(first-DAY)][n] for n in names}
+    before={n:history.get(str(first-DAY),{}).get(n,0) for n in names}
     after={n:history[str(last)][n] for n in names}
     delta={n:after[n]-before[n] for n in names}
     rb,ra=ranks(before),ranks(after)
     moves={n:rb[n]-ra[n] for n in names}
     players=[]; pd=[]; cd=defaultdict(int)
     for c in pool["contestants"]:
-        for p in c["players"]:
+        for p in roster_players(c):
             ident=p["playerId"]; games=logs[ident]
-            eligible=[g for g in games if str(first)<=g["gameDate"]<=str(last)]
+            eligible=[g for g in games if str(first)<=g["gameDate"]<=str(last) and in_roster(p,g["gameDate"])]
             daily=defaultdict(int)
             for g in eligible:
                 daily[g["gameDate"]]+=int(g["points"])
             for d,pts in daily.items():
                 pd.append((pts,p["name"],c["name"],d))
                 cd[c["name"],d]+=pts
-            round_no,_,team=draft[str(ident)]
-            prior=[g for g in games if g["gameDate"]<=str(last)]
-            players.append(dict(name=p["name"],owner=c["name"],round=int(round_no),team=prior[0].get("teamAbbrev",team) if prior else team,points=sum(daily.values()),goals=sum(int(g["goals"]) for g in eligible),season=sum(int(g["points"]) for g in prior)))
+            round_no,_,team=draft.get(str(ident),(None,None,p.get("team","")))
+            round_no=p.get("draftRound",round_no)
+            prior=[g for g in games if g["gameDate"]<=str(last) and in_roster(p,g["gameDate"])]
+            latest=max(prior,key=lambda g:g["gameDate"],default={})
+            players.append(dict(name=p["name"],owner=c["name"],round=round_no,team=latest.get("teamAbbrev",team),
+                                points=sum(daily.values()),goals=sum(int(g["goals"]) for g in eligible),
+                                season=sum(int(g["points"]) for g in prior)))
     discrepancies=[]
     for n in names:
         actual=sum(p["points"] for p in players if p["owner"]==n)
@@ -133,7 +139,7 @@ def summarize(pool, logs, first, last, draft, diagnostic=False):
             if not diagnostic: raise ValueError("Player totals disagree with checkpoint")
             discrepancies.append([n,str(first)+" to "+str(last),delta[n],actual,actual-delta[n]])
             for d in dates(first,last):
-                saved=history[str(d)][n]-history[str(d-DAY)][n]
+                saved=history[str(d)][n]-history.get(str(d-DAY),{}).get(n,0)
                 observed=cd[n,str(d)]
                 if saved!=observed: discrepancies.append([n,str(d),saved,observed,observed-saved])
     ordered=sorted(names,key=lambda n:(-delta[n],n.casefold()))
@@ -356,7 +362,7 @@ def render_period(s,weekly=False,played=True):
         if picks:
             out+=subheading(f"Top {len(picks)} Picks")
     if picks:
-        out+=table(["Player","Pts","Round","Contestant"],[(player_label(p["name"],p["team"]),p["points"],p["round"],p["owner"]) for p in picks])
+        out+=table(["Player","Pts","Round","Contestant"],[(player_label(p["name"],p["team"]),p["points"],p["round"] if p["round"] is not None else "—",p["owner"]) for p in picks])
     if weekly:
         # Both highlights use player logo information from the reporting roster.
         out+=subheading("Most Points by a Player in One Day")+peak_players_html(s["pd"],by_name)
@@ -423,6 +429,8 @@ def completed_player_labels(players, logs):
     labels=defaultdict(list)
     for p in players:
         for g in logs[p["playerId"]]:
+            if not in_roster(p,g.get("gameDate")):
+                continue
             labels[(g["gameId"],g["teamAbbrev"])].append(f'{p["name"]} ({int(g["goals"])}-{int(g["assists"])})')
     return labels
 
@@ -644,7 +652,8 @@ def render_team_highlights(events):
 def efficiency_table(pool,logs,first,last):
     totals=[]
     for contestant in pool["contestants"]:
-        games=[g for p in contestant["players"] for g in logs[p["playerId"]] if str(first)<=g["gameDate"]<=str(last)]
+        games=[g for p in roster_players(contestant) for g in logs[p["playerId"]]
+               if str(first)<=g["gameDate"]<=str(last) and in_roster(p,g["gameDate"])]
         totals.append((contestant["name"],len(games),sum(g["points"] for g in games)))
     average=sum(gp for _,gp,_ in totals)/len(totals) if totals else 0
     rows=[]
@@ -680,7 +689,13 @@ def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
     if len(roster)!=132 or len({p["playerId"] for p in roster})!=132: raise ValueError("Invalid roster")
     draft=json.loads((Path(__file__).parent/"scripts/draft.json").read_text())
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
-        logs=dict(ex.map(game_log,roster))
+        if pool.get("rosterState",{}).get("amendments"):
+            if pool["leagueScoring"]["through"]!=pool["end"]:
+                raise ValueError("Stale official roster scoring")
+            player_ids={p["playerId"] for c in pool["contestants"] for p in roster_players(c)}
+            logs=available_players(pool["leagueScoring"],player_ids)
+        else:
+            logs=dict(ex.map(game_log,roster))
         all_days=dates(first,future)
         slate=dict(zip(all_days,ex.map(score_day,all_days)))
         past=[(d,g) for d in dates(first,last) for g in slate[d]]
@@ -747,23 +762,27 @@ def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
         rows=s['discrepancies']+(week['discrepancies'] if day.weekday()==6 else [])
         out=section('Diagnostic test — unreconciled statistics')+para('Dashboard and NHL game-log totals may differ. Injury indicators reflect the saved checkpoint.')+table(['Contestant','Period','Dashboard','NHL','Difference'],rows)+out
     personal_players=[]
+    personal_active=[]
     if personalize:
         matches=[c for c in pool["contestants"] if c["name"].casefold()==personalize.casefold()]
         if len(matches)!=1: raise ValueError("Personalized contestant not uniquely identified")
-        personal_players=matches[0]["players"]
+        personal_players=roster_players(matches[0])
+        personal_active=current_players(matches[0],str(last))
     if personal_players:
         start=day-7*DAY if day.weekday()==6 else first
-        games=[g for p in personal_players for g in logs[p["playerId"]] if str(start)<=g["gameDate"]<=str(last)]
+        credited=[g for p in personal_players for g in logs[p["playerId"]] if in_roster(p,g["gameDate"])]
+        games=[g for g in credited if str(start)<=g["gameDate"]<=str(last)]
         goals=sum(g.get("goals",0) for g in games); assists=sum(g.get("assists",0) for g in games)
-        pace_rows=scoring_paces([g for p in personal_players for g in logs[p["playerId"]]],last)
-        board_now={p["id"]:p for p in pool.get("playerBoard",{}).get("rows",[])}
-        injuries=str(sum(bool(board_now.get(p["playerId"],{}).get("injury")) and noninjury_status(board_now.get(p["playerId"],{}).get("injury")) is None for p in personal_players)) if pool["end"]==str(last) else "N/A"
-        out+=section("Your Players")+table(["Points","Goals","Assists"],[[Markup(f"<strong>{goals+assists}</strong>"),goals,assists]])+ (subheading("Scoring Pace vs Earlier Season")+table(["Interval","Pts/GP","Change"],pace_rows)+note("Points per player-game vs preceding season.") if pace_rows else "")+para(f"Injured players: {injuries} of {len(personal_players)}")
+        pace_rows=scoring_paces(credited,last)
+        board_now={p["id"]:p for p in pool.get("playerBoard",{}).get("rows",[]) if p.get("current",True)}
+        injuries=str(sum(bool(board_now.get(p["playerId"],{}).get("injury")) and noninjury_status(board_now.get(p["playerId"],{}).get("injury")) is None for p in personal_active)) if pool["end"]==str(last) else "N/A"
+        out+=section("Your Players")+table(["Points","Goals","Assists"],[[Markup(f"<strong>{goals+assists}</strong>"),goals,assists]])+ (subheading("Scoring Pace vs Earlier Season")+table(["Interval","Pts/GP","Change"],pace_rows)+note("Points per player-game vs preceding season.") if pace_rows else "")+para(f"Injured players: {injuries} of {len(personal_active)}")
     labels=completed_player_labels(personal_players,logs)
-    personal_names={p["playerId"]:p["name"] for p in personal_players}
+    personal_by_id={p["playerId"]:p for p in personal_players}
     for absence in pool.get("playerBoard",{}).get("absenceRecords",[]):
-        if absence["playerId"] in personal_names and str(first)<=absence["date"]<=str(last):
-            labels[(absence["gameId"],absence["team"])].append(personal_names[absence["playerId"]]+" "+absence["icon"]+" "+absence["code"])
+        player=personal_by_id.get(absence["playerId"])
+        if player and str(first)<=absence["date"]<=str(last) and in_roster(player,absence["date"]):
+            labels[(absence["gameId"],absence["team"])].append(player["name"]+" "+absence["icon"]+" "+absence["code"])
     out+=section("Around the NHL")
     if personalize: out+=note("Game stats: (G-A); 🩼 injury; 🪑 absence (UNK: reason unknown).")
     for d in dates(first,last):
@@ -772,17 +791,17 @@ def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
     out+=section("Looking Ahead")+para(f"{day:%b %d}–{future:%b %d}")
     upcoming=dates(day,future)
     teams_by_day={d:{g[side]["abbrev"] for g in slate[d] for side in ("homeTeam","awayTeam")} for d in upcoming}
-    board={p["id"]:p for p in pool.get("playerBoard",{}).get("rows",[])}
+    board={p["id"]:p for p in pool.get("playerBoard",{}).get("rows",[]) if p.get("current",True)}
     rows=[]
     for c in sorted(pool["contestants"],key=lambda c:(s["ra"][c["name"]],c["name"])):
         counts=[]
         for d in upcoming:
             eligible=[]
-            for p in c["players"]:
+            for p in current_players(c,str(last)):
                 ident=p["playerId"]; old=[g for g in logs[ident] if g["gameDate"]<=str(last)]
                 info=board.get(ident,{})
                 team=info.get("team") if pool["end"]==str(last) else None
-                team=team or (max(old,key=lambda g:g["gameDate"]).get("teamAbbrev") if old else None) or draft[str(ident)][2]
+                team=team or (max(old,key=lambda g:g["gameDate"]).get("teamAbbrev") if old else None) or draft.get(str(ident),(None,None,p.get("team","")))[2]
                 if team in teams_by_day[d]: eligible.append(info)
             counts.append((len(eligible),sum(bool(p.get("injury")) and noninjury_status(p.get("injury")) is None for p in eligible) if format_test or pool["end"]==str(last) else 0))
         rows.append([c["name"],*counts,(sum(x[0] for x in counts),sum(x[1] for x in counts))])
@@ -792,10 +811,10 @@ def build_report(pool,day,format_test=False,personalize=None,diagnostic=False):
     out+=subheading("Upcoming NHL Games")+note("Last 5: W-L-OTL")
     personal_teams=defaultdict(list)
     if personalize:
-        for p in personal_players:
+        for p in personal_active:
             ident=p["playerId"]; info=board.get(ident,{})
             old=[g for g in logs[ident] if g["gameDate"]<=str(last)]
-            team=(info.get("team") if pool["end"]==str(last) else None) or (max(old,key=lambda g:g["gameDate"]).get("teamAbbrev") if old else None) or draft[str(ident)][2]
+            team=(info.get("team") if pool["end"]==str(last) else None) or (max(old,key=lambda g:g["gameDate"]).get("teamAbbrev") if old else None) or draft.get(str(ident),(None,None,p.get("team","")))[2]
             personal_teams[team].append(season_player_label(p["name"],logs[ident],last,info.get("injury") if (format_test or pool["end"]==str(last)) else False))
         out+=note("Season stats: (G-A)")
     for d in upcoming:

@@ -1,4 +1,4 @@
-"""Preview or privately stage an approved opening-day substitution batch."""
+"""Preview or privately stage an approved simultaneous substitution batch."""
 import argparse
 from collections import Counter
 import csv
@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo
 from scoring_foundation import run_engine
 
 COLUMNS = ("contestant_id", "remove_player_id", "add_player_id")
+DATED_COLUMNS = (*COLUMNS, "effective_date")
 MAX_NHL_ID = 2**53 - 1
 REPOSITORY = Path(__file__).resolve().parents[1]
 
@@ -33,16 +34,23 @@ def player_id(value):
     return result
 
 
-def read_changes(source):
+def read_csv(source, default_date=None):
     changes = []
     reader = csv.reader(source, strict=True)
-    if tuple(next(reader, [])) != COLUMNS:
-        raise ValueError("Expected CSV columns " + ", ".join(COLUMNS))
+    header = tuple(next(reader, []))
+    if header not in (COLUMNS, DATED_COLUMNS):
+        raise ValueError("Expected CSV columns " + ", ".join(DATED_COLUMNS))
+    dates = set()
     for line in reader:
         number = reader.line_num
-        if len(line) != len(COLUMNS):
-            raise ValueError(f"CSV line {number} must contain three fields")
-        contestant, outgoing, incoming = (value.strip() for value in line)
+        if len(line) != len(header):
+            raise ValueError(f"CSV line {number} has the wrong number of fields")
+        contestant, outgoing, incoming = (value.strip() for value in line[:3])
+        if header == DATED_COLUMNS:
+            effective = line[3].strip()
+            if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", effective):
+                raise ValueError(f"CSV line {number} needs an effective date in YYYY-MM-DD format")
+            dates.add(date.fromisoformat(effective).isoformat())
         if not re.fullmatch(r"pool-[0-9]{2}", contestant):
             raise ValueError(f"CSV line {number} has an invalid contestant ID")
         try:
@@ -52,28 +60,41 @@ def read_changes(source):
             raise ValueError(f"CSV line {number}: {error}") from error
     if not changes:
         raise ValueError("The batch has no substitutions")
-    return sorted(changes, key=lambda row: (row["contestantId"], row["removePlayerId"], row["addPlayerId"]))
+    if len(dates) > 1:
+        raise ValueError("Use one effective date for all changes")
+    return sorted(changes, key=lambda row: (row["contestantId"], row["removePlayerId"], row["addPlayerId"])), next(iter(dates), default_date)
 
 
-def prepare_batch(checkpoint, changes, eligible, maximum, approval_date=None):
+def read_changes(source):
+    return read_csv(source)[0]
+
+
+def prepare_batch(checkpoint, changes, eligible=None, maximum=12, approval_date=None, effective_date=None):
     scoring = checkpoint["leagueScoring"]
     rosters = checkpoint["rosterState"]
     if scoring["start"] != checkpoint["start"] or scoring["through"] != checkpoint["end"]:
         raise ValueError("The scoring checkpoint is incomplete")
+    effective_date = effective_date or checkpoint["start"]
+    if date.fromisoformat(effective_date).isoformat() != effective_date or not checkpoint["start"] <= effective_date <= checkpoint["end"]:
+        raise ValueError("Choose an effective date between opening day and the last completed scoring date")
     if type(maximum) is not int or not 1 <= maximum <= 12:
         raise ValueError("Set the pool's confirmed maximum substitutions per contestant (1–12)")
+    verified_ids = {int(pid) for pid in scoring["catalogue"]} | {
+        slot["playerId"] for contestant in rosters["originalDraft"] for slot in contestant["slots"]}
+    if eligible is None:
+        eligible = sorted(verified_ids)
     if not isinstance(eligible, list) or not eligible or any(type(pid) is not int or not 0 < pid <= MAX_NHL_ID for pid in eligible):
         raise ValueError("The eligibility file must contain a nonempty JSON array of NHL player IDs")
     if len(set(eligible)) != len(eligible):
         raise ValueError("The eligibility file contains duplicate IDs")
 
     counts = Counter(row["contestantId"] for row in changes)
-    if max(counts.values()) > maximum:
+    if not counts or max(counts.values()) > maximum:
         raise ValueError("At least one contestant exceeds the confirmed substitution limit")
     eligible_ids = set(eligible)
     for row in changes:
         pid = row["addPlayerId"]
-        if pid not in eligible_ids or str(pid) not in scoring["catalogue"]:
+        if pid not in eligible_ids or pid not in verified_ids:
             raise ValueError("At least one incoming player is outside the confirmed eligible scoring catalogue")
 
     original_slots = {(entry["id"], slot["playerId"]): slot["slot"]
@@ -85,12 +106,12 @@ def prepare_batch(checkpoint, changes, eligible, maximum, approval_date=None):
             raise ValueError("An outgoing player is missing from the specified original roster")
         audit_rows.append({**row, "originalSlot": original_slots[owner, outgoing]})
 
-    batch_id = "retro-" + digest([scoring["season"], checkpoint["start"], rosters["originalDraft"], changes])[:24]
+    batch_id = "retro-" + digest([scoring["season"], effective_date, rosters["originalDraft"], changes])[:24]
     official = rosters["amendments"]
     if official and (len(official) != 1 or official[0]["batchId"] != batch_id or official[0]["changes"] != changes):
         raise ValueError("The checkpoint already has a different official amendment")
     approval = approval_date or date.fromisoformat(checkpoint["end"])
-    amendment = {"batchId": batch_id, "approvedDate": approval.isoformat(), "effectiveDate": checkpoint["start"],
+    amendment = {"batchId": batch_id, "approvedDate": approval.isoformat(), "effectiveDate": effective_date,
                  "changes": changes}
 
     original = run_engine(scoring, {**rosters, "amendments": []})
@@ -141,8 +162,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("checkpoint", type=Path, help="Private copy of the decrypted scoring checkpoint")
     parser.add_argument("csv_file", type=Path, help="Private CSV with the approved player IDs")
-    parser.add_argument("--eligible", required=True, type=Path, help="Private JSON array of verified eligible NHL player IDs")
-    parser.add_argument("--max-per-contestant", required=True, type=int)
+    parser.add_argument("--eligible", type=Path, help="Optional private JSON array restricting eligible verified NHL IDs")
+    parser.add_argument("--max-per-contestant", default=12, type=int)
     parser.add_argument("--expect-batch", help="Batch ID from the reviewed dry run")
     parser.add_argument("--expect-review", help="Review digest from the dry run for the approved checkpoint and policy")
     parser.add_argument("--stage-encrypted", type=Path, help="New encrypted archive path outside any checkout or web root")
@@ -158,11 +179,11 @@ def main():
         parser.error("Approval and recipient options require --stage-encrypted")
     try:
         checkpoint = json.loads(args.checkpoint.read_text(encoding="utf-8"))
-        eligible = json.loads(args.eligible.read_text(encoding="utf-8"))
+        eligible = json.loads(args.eligible.read_text(encoding="utf-8")) if args.eligible else None
         with args.csv_file.open(encoding="utf-8-sig", newline="") as source:
-            changes = read_changes(source)
+            changes, effective_date = read_csv(source, checkpoint["start"])
         approval_date = datetime.now(ZoneInfo("America/Toronto")).date() if staging else None
-        report, archive = prepare_batch(checkpoint, changes, eligible, args.max_per_contestant, approval_date)
+        report, archive = prepare_batch(checkpoint, changes, eligible, args.max_per_contestant, approval_date, effective_date)
         if staging:
             if report["batchId"] != args.expect_batch or report["reviewDigest"] != args.expect_review:
                 raise ValueError("The batch, scoring checkpoint or rules no longer match the reviewed dry run")

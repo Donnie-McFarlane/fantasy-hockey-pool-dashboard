@@ -11,7 +11,7 @@ from absence_history import update
 def main(path):
     pool=json.loads(path.read_text())
     board=pool["playerBoard"]
-    rows=board["rows"]
+    rows=[row for row in board["rows"] if row.get("current",True)]
     ids={p["playerId"] for c in pool["contestants"] for p in c["players"]}
     if {r["id"] for r in rows}!=ids: raise ValueError("Roster mismatch")
     def log(pid):
@@ -23,7 +23,8 @@ def main(path):
     context=dict(pool,end=cutoff)
     previous=dict(board)
     records=update(context,rows,logs,fetch,previous)
-    board["absenceRecords"]=records
+    retained=[record for record in board.get("absenceRecords",[]) if record["playerId"] not in ids]
+    board["absenceRecords"]=sorted(records+retained,key=lambda row:(row["date"],row["gameId"],row["playerId"]))
     board["absenceBaselineVersion"]=context.get("absenceBaselineVersion",previous.get("absenceBaselineVersion"))
     board["absenceThrough"]=cutoff
     if board["absenceBaselineVersion"]!=2: raise RuntimeError("Historical absence backfill incomplete")

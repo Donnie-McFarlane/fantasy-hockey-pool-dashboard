@@ -7,6 +7,7 @@ on:
       - 'scripts/**'
       - 'data/demo.json'
       - 'chart_template.html'
+      - 'roster_form/**'
       - 'tests/**'
       - '.github/workflows/foundation-validation.yml'
       - '.github/workflows/live.yml'
@@ -17,6 +18,7 @@ on:
       - 'scripts/**'
       - 'data/demo.json'
       - 'chart_template.html'
+      - 'roster_form/**'
       - 'tests/**'
       - '.github/workflows/foundation-validation.yml'
   workflow_dispatch:
@@ -57,6 +59,7 @@ jobs:
           "$browser_python" -m pip install --disable-pip-version-check playwright==1.57.0
           "$browser_python" -m playwright install --with-deps --only-shell chromium
           "$browser_python" tests/browser_what_if.py
+          "$browser_python" tests/browser_roster_upload.py
   live-parity:
     if: >-
       github.ref == 'refs/heads/main' &&
@@ -118,6 +121,12 @@ jobs:
             --output "$RUNNER_TEMP/what-if-scores.json" "$RUNNER_TEMP/what-if-scores.json.gpg" <<< "$LIVE_STATE_KEY"
           python3 render_chart.py --live --what-if --data "$RUNNER_TEMP/what-if-scores.json" --output "$RUNNER_TEMP/what-if-preview"
           node scripts/check_what_if_build.mjs "$RUNNER_TEMP/what-if-preview"
+          python3 scripts/check_official_cutover.py "$RUNNER_TEMP/what-if-scores.json" "$RUNNER_TEMP/cutover-preview.json"
+          node scripts/roster_packet.mjs initialize "$RUNNER_TEMP/cutover-preview.json"
+          python3 render_chart.py --live --what-if --roster-upload --data "$RUNNER_TEMP/cutover-preview.json" --output "$RUNNER_TEMP/cutover-preview"
+          node scripts/check_what_if_build.mjs "$RUNNER_TEMP/cutover-preview"
       - name: Delete private scoring input and output
         if: always()
-        run: rm -rf "$RUNNER_TEMP/what-if-scores.json" "$RUNNER_TEMP/what-if-scores.json.gpg" "$RUNNER_TEMP/what-if-preview"
+        run: |
+          rm -rf "$RUNNER_TEMP/what-if-scores.json" "$RUNNER_TEMP/what-if-scores.json.gpg" "$RUNNER_TEMP/what-if-preview" \
+            "$RUNNER_TEMP/cutover-preview.json" "$RUNNER_TEMP/cutover-preview.json.upload-key" "$RUNNER_TEMP/cutover-preview"
