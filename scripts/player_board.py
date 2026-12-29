@@ -38,7 +38,54 @@ def availability_context(today):
     return playing, injury, report["timestamp"][:10]
 
 
-def build(pool, source_dir, reconcile=False, recent_rows=None):
+def current_club_rosters(teams):
+    def club(team):
+        try:
+            roster = fetch(f"https://api-web.nhle.com/v1/roster/{team}/current")
+            return team, [player for group in roster.values() if isinstance(group, list)
+                          for player in group if isinstance(player, dict) and isinstance(player.get("id"), int)]
+        except (OSError, ValueError, TypeError, subprocess.SubprocessError):
+            return team, None
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as workers:
+        rosters = dict(workers.map(club, sorted(teams)))
+    missing = sum(players is None for players in rosters.values())
+    if missing:
+        print(f"Optional NHL club rosters unavailable: {missing}", flush=True)
+    return {team: players for team, players in rosters.items() if players is not None}
+
+
+def league_profiles(rosters, catalogue, playing, injury):
+    # A team schedule is attributed only after a current NHL roster confirms
+    # the club. Ambiguous membership is omitted while a transaction settles.
+    profiles = {}
+    ambiguous = set()
+    for team, players in rosters.items():
+        for player in players:
+            pid = str(player["id"])
+            if pid not in catalogue:
+                continue
+            if pid in profiles and profiles[pid]["currentTeam"] != team:
+                ambiguous.add(pid)
+                continue
+            first = player.get("firstName", {}).get("default", "")
+            last = player.get("lastName", {}).get("default", "")
+            name = f"{first} {last}".strip() if first and last else None
+            profiles[pid] = {"currentTeam": team, "tonight": team in playing,
+                             "name": name, "injury": injury.get(name_key(name), "") if name else None}
+    return {pid: profile for pid, profile in profiles.items() if pid not in ambiguous}
+
+
+def club_context(rows, catalogue, playing, injury):
+    teams = {r["team"] for r in rows if r["team"]}
+    if catalogue:
+        teams.update(profile["lastBoxscoreTeam"] for profile in catalogue.values())
+    rosters = current_club_rosters(teams)
+    active = {p["id"] for players in rosters.values() for p in players}
+    return active, league_profiles(rosters, catalogue or {}, playing, injury)
+
+
+def build(pool, source_dir, reconcile=False, recent_rows=None, catalogue=None):
     draft = json.loads((ROOT / "draft.json").read_text())
     end = dt.date.fromisoformat(pool["end"])
     today = dt.datetime.now(ZoneInfo("America/Toronto")).date()
@@ -140,13 +187,9 @@ def build(pool, source_dir, reconcile=False, recent_rows=None):
     if reconcile:
         from absence_history import update
         try:
-            active=set()
-            for team in sorted({r["team"] for r in rows}):
-                try:
-                    roster=fetch(f"https://api-web.nhle.com/v1/roster/{team}/current")
-                    active.update(p["id"] for group in roster.values() if isinstance(group,list) for p in group if "id" in p)
-                except Exception as exc:
-                    print("Optional roster unavailable:",team,type(exc).__name__)
+            active, profiles = club_context(rows, catalogue, playing, injury)
+            if catalogue:
+                result["leagueProfiles"] = profiles
             for r in rows: r["activeRoster"]=r["id"] in active
             result["absenceRecords"]=update(pool,rows,season_logs,fetch,previous)
             result["absenceBaselineVersion"]=pool.get("absenceBaselineVersion",previous.get("absenceBaselineVersion"))
@@ -169,6 +212,7 @@ def enrich_official(pool, previous, today=None):
     today = today or dt.datetime.now(ZoneInfo("America/Toronto")).date()
     playing, injuries, injury_date = availability_context(today)
     board = pool["playerBoard"]
+    board.pop("leagueProfiles", None)
     current = [row for row in board["rows"] if row["current"]]
     roster = {(c["name"], p["playerId"]): p for c in pool["contestants"] for p in roster_players(c)}
     logs = available_players(pool["leagueScoring"], {row["id"] for row in board["rows"]})
@@ -196,13 +240,8 @@ def enrich_official(pool, previous, today=None):
     records = previous.get("absenceRecords", [])
     retained = [r for r in records if r["playerId"] in logs and r["playerId"] not in current_ids]
     try:
-        active = set()
-        for team in sorted({row["team"] for row in current if row["team"]}):
-            try:
-                team_roster = fetch(f"https://api-web.nhle.com/v1/roster/{team}/current")
-                active.update(p["id"] for group in team_roster.values() if isinstance(group, list) for p in group if "id" in p)
-            except Exception as error:
-                print("Optional NHL team roster unavailable:", type(error).__name__)
+        active, profiles = club_context(current, pool["leagueScoring"]["catalogue"], playing, injuries)
+        board["leagueProfiles"] = profiles
         for row in current:
             row["activeRoster"] = row["id"] in active
         old = {**previous, "rows": [row for row in previous.get("rows", []) if row.get("current", True)]}

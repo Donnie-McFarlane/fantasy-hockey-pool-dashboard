@@ -68,6 +68,7 @@ def render(data, output, live, what_if=False, roster_upload=False):
     scoring, roster_state = stats.pop("leagueScoring", None), stats.pop("rosterState", None)
     upload_key = stats.pop("rosterUploadKey", None)
     original_players = stats.pop("originalRosterPlayers", None)
+    league_profiles = stats["playerBoard"].pop("leagueProfiles", {})
     if not live and (upload_key or original_players or (roster_state or {}).get("amendments")):
         raise SystemExit("Use the public fixture instead of a protected official roster checkpoint.")
     for field in ("whatIf", "rosterAudit", "officialRosterChanged", "rosterUpload"):
@@ -91,6 +92,12 @@ def render(data, output, live, what_if=False, roster_upload=False):
     if what_if:
         # Keep the public artifact entirely independent of protected data.
         payload = what_if_data(scoring, roster_state, stats)
+        for pid, profile in league_profiles.items():
+            player = payload["catalogue"].get(pid)
+            if player is not None:
+                player["name"] = profile.get("name") or player["name"]
+                for field in ("currentTeam", "tonight", "injury"):
+                    player[field] = profile.get(field)
         for group in original_players or ():
             for pid, player in group.items():
                 payload["catalogue"].setdefault(pid, {"name": player.get("name", f"NHL #{pid}"), "position": "", "lastBoxscoreTeam": player.get("team", "")})

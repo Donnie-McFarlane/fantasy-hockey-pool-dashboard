@@ -44,10 +44,12 @@ def verify_scenario(browser, base, width):
     assert not page.locator("#what-if details").evaluate("(el) => el.open")
     assert not any("scoring.json" in url for url in requests)
     page.get_by_role("button", name="Open section menu").click()
-    page.get_by_role("link", name="What If", exact=True).click()
+    page.get_by_role("link", name="What if..?", exact=True).click()
     page.locator("#what-if summary").press("Enter")
     panel = page.locator("#what-if")
     expect(panel.locator("form")).to_be_visible()
+    expect(panel.locator(".wi-new")).to_have_text("new")
+    expect(panel).to_have_css("background-color", "rgb(237, 245, 253)")
     row = panel.locator("fieldset").nth(0)
     apply = panel.get_by_role("button", name="Apply scenario")
     if phone:
@@ -82,6 +84,9 @@ def verify_scenario(browser, base, width):
     duration = time.monotonic() - started
     expect(page.locator("#standings tr").first).to_contain_text("Fixture 01")
     expect(page.locator("#standings tr").first.locator("td").nth(2)).to_contain_text("+4 pts")
+    note = page.locator("#standings tr").first.locator("td").nth(2).locator(".wi-delta")
+    expect(note).to_have_css("color", "rgb(35, 95, 147)")
+    expect(note).to_have_css("text-decoration-line", "underline")
     expect(page.locator("#dailyScorers")).to_contain_text("Fixture 01")
     expect(page.locator("#dailyScorers")).to_contain_text("+3 pts")
     expect(page.locator("#dailyMoney")).to_contain_text("Fixture 01")
@@ -93,6 +98,15 @@ def verify_scenario(browser, base, width):
     expect(page.locator("#player-board tbody")).to_contain_text("Fixture player 250")
     page.get_by_role("button", name="Fixture player 250", exact=True).click()
     expect(page.locator(".pb-detail")).to_contain_text("5 G · 0 A · 2 GP")
+    expect(page.locator(".pb-detail")).to_contain_text("NHL season · 5 pts")
+    expect(page.locator(".pb-detail")).to_contain_text("Injury Day-To-Day · Scheduled tonight Yes")
+    removed = page.locator("#player-board tr").filter(has_text="Official roster only")
+    expect(removed.locator(".pb-selected")).to_have_text("1-1")
+    removed.get_by_role("button", name="Fixture player 1", exact=True).click()
+    detail = page.locator(".pb-detail")
+    expect(detail).to_contain_text("NHL season · 1 pts · 1 G · 0 A · 2 GP · 0.50 pts/gm")
+    expect(detail).to_contain_text("Official pool credit · 1 pts · 1 G · 0 A · 2 GP · 0.50 pts/gm")
+    expect(detail).to_contain_text("What if..? pool credit · 0 pts")
     chart_state = page.evaluate("""() => ({
       official: chart.getOption().series.filter(s => s.name.includes(' · Official')).map(s => s.lineStyle.type),
       bars: bars.getOption().series[0].data.filter(Boolean).length,
@@ -142,6 +156,9 @@ def main():
     with TemporaryDirectory() as folder:
         root = Path(folder)
         document = fixture()
+        document["playerBoard"]["leagueProfiles"] = {"250": {
+            "name": "Fixture player 250", "currentTeam": "MTL", "injury": "Day-To-Day", "tonight": True,
+        }}
         source = root / "fixture.json"
         source.write_text(json.dumps(document), encoding="utf-8")
         names = {f"pool-{i:02}": contestant["name"] for i, contestant in enumerate(document["contestants"], 1)}
