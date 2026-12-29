@@ -6,6 +6,8 @@ on:
     # change; email/report edits must not launch irrelevant Pages deployments.
     paths:
       - 'render_chart.py'
+      - 'chart_template.html'
+      - 'logo-preview/**'
       - 'scripts/**'
       - 'data/**'
       - 'assets/**'
