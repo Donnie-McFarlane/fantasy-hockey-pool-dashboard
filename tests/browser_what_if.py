@@ -33,6 +33,7 @@ def move(row, owner, outgoing, incoming, date=None):
 
 def verify_scenario(browser, base, width):
     page = browser.new_page(viewport={"width": width, "height": 900})
+    page.set_default_timeout(8000)
     errors, requests = [], []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.on("request", lambda request: requests.append(request.url))

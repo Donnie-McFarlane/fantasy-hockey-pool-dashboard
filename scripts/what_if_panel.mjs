@@ -15,9 +15,13 @@ function option(value, label) {
   return new Option(label, value);
 }
 
+let labelNumber = 0;
 function labeled(label, control) {
-  const wrap = element("label", label);
-  wrap.append(control);
+  const wrap = element("label");
+  const caption = element("span", label);
+  caption.id = `what-if-label-${++labelNumber}`;
+  control.setAttribute("aria-labelledby", caption.id);
+  wrap.append(caption, control);
   return wrap;
 }
 
