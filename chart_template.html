@@ -577,7 +577,13 @@ const firstTime = Date.parse(POOL.start+"T00:00:00Z");
 const lastTime = parseDate(POOL.end);
 const oneDay=86400000;
 const initialZoom=100*(Math.max(0,POOL.history.length-3)*oneDay)/(lastTime-firstTime);
-const fmtDate = x => new Intl.DateTimeFormat("en-CA",{month:"short",day:"numeric",timeZone:"UTC"}).format(new Date(x));
+const shortDateFormat=new Intl.DateTimeFormat("en-CA",{month:"short",day:"numeric",timeZone:"UTC"});
+function formatChartDate(value){
+  const timestamp=typeof value==="string"&&/^-?\d+(?:\.\d+)?$/.test(value)?Number(value):value;
+  const date=new Date(timestamp);
+  return Number.isFinite(date.getTime())?shortDateFormat.format(date):"";
+}
+const fmtDate=formatChartDate;
 const fmtDelta = x => (x>0?"+":"") + x.toFixed(1);
 const asUTCDate = date => Date.parse(date+"T12:00:00Z");
 const longDate = date => new Intl.DateTimeFormat("en-CA",{month:"long",day:"numeric",year:"numeric",timeZone:"UTC"}).format(new Date(asUTCDate(date)));
@@ -642,7 +648,7 @@ const option = {
     axisPointer:{type:"line",lineStyle:{color:"#8e9eae",type:"dashed"}},
     formatter:function(items) {
       if(!items || !items.length) return "";
-      const day=fmtDate(items[0].axisValue);
+      const day=fmtDate(items[0].axisValue)||fmtDate(items[0].data?.[0]);
       const entries=items.map(item=>{
         const series=datasets.find(s=>s.name===item.seriesName);
         return {name:series?.label??item.seriesName,value:item.data?.[1],color:item.color};
@@ -748,7 +754,7 @@ function renderStandings(){
 renderStandings();
 let currentRange=[firstTime,lastTime];
 let zoomJob=null;
-const shortDate=d=>new Intl.DateTimeFormat("en-CA",{month:"short",day:"numeric",timeZone:"UTC"}).format(new Date(d+12*3600000));
+const shortDate=d=>fmtDate(d+12*3600000);
 const labelLayer=document.getElementById("endLabelLayer");
 const labelSvg=document.getElementById("endLabelLinks");
 const labelText=Object.fromEntries(people.map(person=>{

@@ -35,7 +35,7 @@ def verify_scenario(browser, base, width):
     page = browser.new_page(viewport={"width": width, "height": 900})
     page.set_default_timeout(8000)
     errors, requests = [], []
-    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.on("pageerror", lambda error: errors.append(error.stack or str(error)))
     page.on("request", lambda request: requests.append(request.url))
     page.goto(base + "/protected/")
     expect(page.locator("#standings tr")).to_have_count(11)
