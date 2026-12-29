@@ -63,7 +63,7 @@ def verify_challenge(path):
     for attempt in range(18):
         try:
             request = urllib.request.Request(urllib.parse.urljoin(HOST, path), headers={
-                "User-Agent": "DonniesPoolAccessCheck/1.0", "Accept": "*/*",
+                "User-Agent": "Mozilla/5.0 (compatible; DonniesPoolAccessCheck/1.0)", "Accept": "*/*",
             })
             response = opener.open(request, timeout=12)
         except urllib.error.HTTPError as error:

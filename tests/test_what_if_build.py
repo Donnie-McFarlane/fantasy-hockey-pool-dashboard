@@ -1,6 +1,7 @@
 import copy
 import io
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -11,7 +12,7 @@ from render_chart import render
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from prepare_roster_batch import prepare_batch, read_changes
+from prepare_roster_batch import prepare_batch, read_changes, write_encrypted_archive
 
 
 def fixture():
@@ -93,12 +94,39 @@ class WhatIfBuildTest(unittest.TestCase):
         self.assertEqual(report["changes"][0]["originalSlot"], 1)
         self.assertEqual(candidate["amendment"]["effectiveDate"], checkpoint["start"])
         self.assertEqual(report, prepare_batch(checkpoint, changes, [250], 1)[0])
+        self.assertNotEqual(report["reviewDigest"], prepare_batch(checkpoint, changes, [250], 2)[0]["reviewDigest"])
         self.assertEqual(checkpoint, unchanged)
         with self.assertRaisesRegex(ValueError, "eligible"):
             prepare_batch(checkpoint, changes, [13], 1)
         with self.assertRaisesRegex(RuntimeError, "scoring engine"):
             prepare_batch(checkpoint, changes + [{**changes[0], "contestantId": "pool-02", "removePlayerId": 13}], [250], 1)
         self.assertEqual(checkpoint, unchanged)
+
+
+def verify_encrypted_staging():
+    """Use an ephemeral administrator key to verify the staging interoperability."""
+    from unittest.mock import patch
+    with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, {"GNUPGHOME": folder}):
+        try:
+            subprocess.run(["gpg", "--quiet", "--batch", "--passphrase", "", "--quick-gen-key",
+                            "Roster Fixture <fixture@local.invalid>", "default", "default", "1d"],
+                           check=True, capture_output=True, timeout=60)
+            keys = subprocess.check_output(["gpg", "--batch", "--with-colons", "--list-keys"], text=True)
+            fingerprint = next(line.split(":")[9] for line in keys.splitlines() if line.startswith("fpr:"))
+            changes = read_changes(io.StringIO("contestant_id,remove_player_id,add_player_id\npool-01,1,250\n"))
+            _, archive = prepare_batch(fixture(), changes, [250], 1)
+            destination = Path(folder) / "batch.gpg"
+            write_encrypted_archive(destination, fingerprint, archive)
+            encrypted = destination.read_bytes()
+            decoded = subprocess.run(["gpg", "--quiet", "--batch", "--decrypt", destination], check=True,
+                                     capture_output=True, timeout=30)
+            assert json.loads(decoded.stdout) == archive
+            with unittest.TestCase().assertRaisesRegex(ValueError, "already exists"):
+                write_encrypted_archive(destination, fingerprint, archive)
+            assert destination.read_bytes() == encrypted
+        finally:
+            subprocess.run(["gpgconf", "--kill", "gpg-agent"], check=False, capture_output=True, timeout=10)
+    print("Encrypted staging round-trip and archive retry checks passed.")
 
 
 if __name__ == "__main__":

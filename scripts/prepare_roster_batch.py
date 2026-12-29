@@ -110,10 +110,13 @@ def prepare_batch(checkpoint, changes, eligible, maximum, approval_date=None):
             "behindThird": [final_before["pointsBehindThird"][contestant], final_after["pointsBehindThird"][contestant]],
             "pointsPerDay": [before/days, after/days],
             "pointsPerPlayerGame": [before/before_games if before_games else None, after/after_games if after_games else None]})
+    eligibility_digest = digest(sorted(eligible))
+    report["reviewDigest"] = digest([report, maximum, eligibility_digest, scoring["days"]])
     archive = {"schemaVersion": 1, "status": "approved-for-staging", "reviewedThrough": checkpoint["end"],
+               "reviewDigest": report["reviewDigest"],
                "originalDraftDigest": digest(rosters["originalDraft"]), "amendment": amendment,
                "originalSlots": audit_rows, "maximumSubstitutions": maximum,
-               "eligibilityDigest": digest(sorted(eligible)), "comparison": report["comparison"]}
+               "eligibilityDigest": eligibility_digest, "comparison": report["comparison"]}
     return report, archive
 
 
@@ -141,17 +144,17 @@ def main():
     parser.add_argument("--eligible", required=True, type=Path, help="Private JSON array of verified eligible NHL player IDs")
     parser.add_argument("--max-per-contestant", required=True, type=int)
     parser.add_argument("--expect-batch", help="Batch ID from the reviewed dry run")
-    parser.add_argument("--expect-through", help="Scoring cutoff shown in the reviewed dry run")
+    parser.add_argument("--expect-review", help="Review digest from the dry run for the approved checkpoint and policy")
     parser.add_argument("--stage-encrypted", type=Path, help="New encrypted archive path outside any checkout or web root")
     parser.add_argument("--recipient", help="Full fingerprint of the authorized administrator's GPG key")
     args = parser.parse_args()
     staging = args.stage_encrypted is not None
     if staging:
-        if not args.expect_batch or not args.expect_through or not re.fullmatch("[a-fA-F0-9]{40,64}", args.recipient or ""):
-            parser.error("Staging requires a reviewed batch ID, reviewed cutoff, and full GPG key fingerprint")
+        if not args.expect_batch or not re.fullmatch("[0-9a-f]{64}", args.expect_review or "") or not re.fullmatch("[a-fA-F0-9]{40,64}", args.recipient or ""):
+            parser.error("Staging requires a reviewed batch ID, review digest, and full GPG key fingerprint")
         if args.stage_encrypted.resolve().is_relative_to(REPOSITORY):
             parser.error("Stage the encrypted batch outside the repository")
-    elif args.expect_batch or args.expect_through or args.recipient:
+    elif args.expect_batch or args.expect_review or args.recipient:
         parser.error("Approval and recipient options require --stage-encrypted")
     try:
         checkpoint = json.loads(args.checkpoint.read_text(encoding="utf-8"))
@@ -161,15 +164,15 @@ def main():
         approval_date = datetime.now(ZoneInfo("America/Toronto")).date() if staging else None
         report, archive = prepare_batch(checkpoint, changes, eligible, args.max_per_contestant, approval_date)
         if staging:
-            if report["batchId"] != args.expect_batch or report["through"] != args.expect_through:
-                raise ValueError("The input batch or scoring cutoff no longer matches the reviewed dry run")
+            if report["batchId"] != args.expect_batch or report["reviewDigest"] != args.expect_review:
+                raise ValueError("The batch, scoring checkpoint or rules no longer match the reviewed dry run")
             if report["status"] == "already-applied":
                 raise ValueError("This batch is already present in the official checkpoint")
             write_encrypted_archive(args.stage_encrypted, args.recipient, archive)
             print("Encrypted batch staged for the official roster cutover.")
         else:
             print(json.dumps(report, indent=2))
-    except (csv.Error, KeyError, OSError, RuntimeError, ValueError) as error:
+    except (csv.Error, KeyError, OSError, RuntimeError, TypeError, ValueError) as error:
         parser.exit(2, f"Batch validation failed. {error}\n")
 
 

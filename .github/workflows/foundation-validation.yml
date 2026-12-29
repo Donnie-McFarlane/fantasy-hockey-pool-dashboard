@@ -33,7 +33,7 @@ permissions:
   contents: read
 jobs:
   fixtures:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -48,6 +48,8 @@ jobs:
           node --test tests/test_*.mjs
       - name: Render the public fixture dashboard
         run: python3 render_chart.py --output "$RUNNER_TEMP/demo"
+      - name: Verify encrypted roster batch staging
+        run: PYTHONPATH=.:tests python3 -c 'from test_what_if_build import verify_encrypted_staging; verify_encrypted_staging()'
       - name: Run desktop and mobile What If regression flows
         run: |
           python3 -m venv "$RUNNER_TEMP/browser-venv"
