@@ -322,3 +322,5 @@ jobs:
 # Revalidate official shootout scoring and refresh production.
 
 # Force official goal-event reconciliation.
+
+# Publish the responsive What If controls.
