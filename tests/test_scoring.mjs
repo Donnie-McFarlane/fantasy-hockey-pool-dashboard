@@ -81,3 +81,28 @@ test("incomplete and duplicate data and roster claims fail as a batch", () => {
   state.amendments.push(batch(start, [{ contestantId: ids[0], removePlayerId: 1, addPlayerId: 2 }]));
   assert.throws(() => scoreSeason(facts(), state, 1), /multiple roster slots/);
 });
+
+test("scenario trades are atomic, keep earlier games and leave official rosters intact", () => {
+  const state = draftState();
+  const initial = structuredClone(state);
+  const scenario = [{ date: second, changes: [
+    { contestantId: ids[1], removePlayerId: 2, addPlayerId: 1 },
+    { contestantId: ids[0], removePlayerId: 1, addPlayerId: 2 },
+  ] }];
+  const result = scoreSeason(facts(), state, 1, scenario);
+  assert.deepEqual(result.days.map(day => Object.values(day.cumulative)), [[1, 1, 0], [1, 1, 0], [4, 1, 0]]);
+  assert.deepEqual(state, initial);
+  assert.equal(result.officialRosters[0].slots[0].draftRound, null);
+  assert.throws(() => scoreSeason(facts(), state, 1, [{ ...scenario[0], changes: [scenario[0].changes[0]] }]),
+    /multiple roster slots/);
+});
+
+test("later official changes replace scenario slots and invalid dates are rejected", () => {
+  const state = draftState();
+  state.amendments.push(batch(through, [{ contestantId: ids[0], removePlayerId: 1, addPlayerId: 4 }]));
+  const change = { contestantId: ids[0], removePlayerId: 1, addPlayerId: 5 };
+  const output = scoreSeason(facts(), state, 1, [{ date: start, changes: [change] }]);
+  assert.equal(output.officialRosters[0].slots[0].playerId, 4);
+  assert.equal(output.playerTotals[ids[0]][4].games, 1);
+  assert.throws(() => scoreSeason(facts(), state, 1, [{ date: "2026-10-02", changes: [change] }]), /available season/);
+});

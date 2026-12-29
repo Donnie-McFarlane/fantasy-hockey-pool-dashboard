@@ -27,6 +27,32 @@
   .metric-number { font-size:clamp(22px,3vw,32px); font-weight:820; letter-spacing:-.025em; line-height:1.1; font-variant-numeric:tabular-nums; }
   .metric-foot { color:#687a8d; font-size:12px; margin-top:5px; }
   .daily-panel { margin-bottom:var(--gap); }
+  #what-if { margin-bottom:var(--gap); }
+  #what-if summary { cursor:pointer; min-height:36px; }
+  #what-if summary h2 { display:inline; margin-inline:6px; }
+  .wi-indicator { color:#195b91; background:#e7f2fb; border-radius:16px; padding:3px 9px; font-size:.75rem; font-weight:750; }
+  .wi-edits { display:grid; gap:9px; margin:10px 0; }
+  .wi-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr)); align-items:end; gap:8px; min-inline-size:0; margin:0; padding:8px 11px 12px; border:1px solid var(--border); border-radius:9px; }
+  .wi-row legend,.wi-row label { font-size:.78rem; font-weight:700; }
+  .wi-row label { display:grid; gap:4px; min-width:0; }
+  .wi-row input,.wi-row select { min-width:0; width:100%; min-height:42px; padding:6px; background:#fff; color:var(--ink); border:1px solid #bbcad8; border-radius:7px; font:inherit; font-size:16px; }
+  .wi-row small:empty,.wi-error:empty { display:none; }
+  .wi-actions { display:flex; flex-wrap:wrap; gap:7px; }
+  .wi-actions button:disabled { cursor:default; opacity:.55; }
+  .wi-error { color:#a32235; font-size:.85rem; }
+  .wi-status,.wi-actual { color:#4b6076; font-size:.78rem; }
+  .wi-delta { display:inline-block; margin-inline-start:5px; color:#4b6076; font-size:.73rem; font-weight:750; }
+  .wi-delta.favourable { color:#12705a; }
+  .wi-delta.unfavourable { color:#a32235; }
+  .wi-summary { overflow-x:auto; margin-top:12px; }
+  .wi-summary table { min-width:680px; }
+  .wi-summary caption { text-align:left; font-weight:750; margin-bottom:7px; }
+  .wi-summary th,.wi-summary td { padding:5px 8px; text-align:right; }
+  .wi-summary :is(th,td):first-child { text-align:left; }
+  .wi-key { color:#2e5677; font-size:.8rem; }
+  .wi-key .dash-key { background:none; border-top:2px dashed currentColor; }
+  .wi-key .solid-key { display:inline-block; width:24px; border-top:2px solid currentColor; vertical-align:middle; }
+  [hidden] { display:none !important; }
   .daily-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-top:15px; }
   .daily-card { border:1px solid #e0e8f0; border-radius:12px; background:#f9fbfe; padding:13px; min-width:0; }
   .daily-label { color:#657b91; text-transform:uppercase; letter-spacing:.08em; font-size:10px; font-weight:830; margin:0 0 10px; }
@@ -259,6 +285,25 @@ __ECHARTS_LIB__
   </div>
 </header>
 <main>
+<section class="panel" id="what-if" hidden>
+  <details>
+    <summary><h2 class="section-title">What If</h2><span class="wi-indicator" hidden>Scenario active</span></summary>
+    <p class="panel-subtitle">Try roster changes from opening day or a later date. Changes last until you reload this page. For a trade, add both sides with the same effective date and apply them together.</p>
+    <p class="wi-loading" role="status">Loading scoring history…</p>
+    <form autocomplete="off" hidden>
+      <div class="wi-edits"></div>
+      <div class="wi-actions">
+        <button type="button" class="secondary-btn" data-wi-add>Add substitution</button>
+        <button type="submit" class="range-btn" aria-pressed="true" disabled>Apply scenario</button>
+        <button type="button" class="secondary-btn" data-wi-undo disabled>Undo</button>
+        <button type="button" class="secondary-btn" data-wi-reset disabled>Reset to official</button>
+      </div>
+      <p class="wi-error" role="alert"></p>
+      <p class="wi-status" role="status"></p>
+    </form>
+    <div class="wi-summary" id="wiSummary" hidden></div>
+  </details>
+</section>
 <section class="panel daily-panel" aria-label="Latest daily scoring and standings update">
     <div class="panel-top">
       <div>
@@ -381,6 +426,7 @@ __ECHARTS_LIB__
       <div id="chart" role="img" aria-label="Interactive line chart of 11 fantasy hockey contestants' cumulative points through the latest recorded NHL day"></div>
       <div id="endLabelLayer" class="end-label-layer" aria-hidden="true"><svg id="endLabelLinks" class="end-label-links"></svg></div>
     </div>
+    <p class="wi-key" id="wiLineKey" hidden><span class="dash-key"></span> Official · <span class="solid-key"></span> What If</p>
     <p class="benchmark-note"><span class="dash-key"></span><span id="benchmarkExplanation"><strong>Fixed benchmark:</strong> 4.5 points per calendar day, starting at zero on opening day. This is a reference pace.</span></p>
     <div class="legend-head"><h2>Contestants <span id="selectionCount" style="font-weight:500;color:#8795a6">(11 of 11 shown · tap to hide/show)</span></h2><button type="button" class="secondary-btn" id="showAll">Show everyone</button></div>
     <div class="legend-grid" id="legend"></div>
@@ -404,6 +450,7 @@ __ECHARTS_LIB__
       <div class="range-summary">
         <div id="periodLabel" class="period-label" aria-live="polite">Sep 29 – Nov 14 · 47 days</div>
         <div class="period-note"><span class="benchmark-tick"></span><span id="barBenchmark">Dashed line: 4.5/day pace</span></div>
+        <p class="wi-key" id="wiBarKey" hidden>Outlined bars show official values where they differ.</p>
       </div>
       <div id="rangeBars" role="img" aria-label="Horizontal bar chart of points earned by each contestant in the selected time period, ordered by current overall standings"></div>
       <p class="legend-tip" id="barEmpty" hidden>Select a contestant above to display its points.</p>
@@ -473,14 +520,48 @@ __ECHARTS_LIB__
 <footer class="site-footer"><span>© Donnie McFarlane, 2026</span><a href="https://github.com/Donnie-McFarlane" target="_blank" rel="noopener noreferrer">GitHub</a></footer>
 <script>
 const POOL = __DATA_JSON__;
+let view = POOL;
+let comparison = null;
+const scenarioSection = document.getElementById("what-if");
+scenarioSection.hidden = !POOL.whatIf;
+
+const sign = (value, decimals=0) => {
+  const rounded=Number(value.toFixed(decimals));
+  return (rounded>0?"+":"")+rounded.toFixed(decimals).replace(/^-0(?:\.0+)?$/, "0");
+};
+const htmlText = value => String(value).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+function addDelta(target, value, official, { decimals=0, unit="", lower=false, percent=false }={}) {
+  if (!comparison || value === official) return;
+  const delta=document.createElement("span");
+  delta.className="wi-delta";
+  const change=value==null || official==null ? null : value-official;
+  if (change!=null && Number(change.toFixed(decimals))!==0) {
+    delta.classList.add((lower?-change:change)>0 ? "favourable" : "unfavourable");
+  }
+  const relative=percent ? (official ? " ("+sign(100*change/official,1)+"%)" : " (% N/A)") : "";
+  delta.textContent=change==null ? "Official "+(official??"—")
+    : sign(change,decimals)+unit+relative;
+  delta.title="Official "+(official==null?"—":official.toFixed(decimals))+unit+" · What If "+(value==null?"—":value.toFixed(decimals))+unit;
+  delta.setAttribute("aria-label",delta.textContent+"; "+delta.title);
+  target.append(delta);
+}
+function addOfficial(target, text) {
+  const note=document.createElement("span");
+  note.className="wi-actual";
+  note.textContent="Official "+text;
+  target.append(note);
+}
+const earned=(records,index,name) => records[index][name]-(index?records[index-1][name]:0);
+
 const palette = ["#2181c7","#f16e62","#8464c7","#1f9b8b","#dc992f","#bf5da7","#6c9c4a","#5d7991","#c17b47","#23a5ba","#91663f"];
 const benchmarkName = "4.5 points/day benchmark";
-const people = POOL.contestants.slice().sort((a,b)=>b.actualPoints-a.actualPoints);
+const officialPeople = POOL.contestants.slice().sort((a,b)=>b.actualPoints-a.actualPoints);
+let people = officialPeople;
 const visibility = Object.fromEntries(people.map(c=>[c.name,true]));
 const colors = Object.fromEntries(people.map((c,i)=>[c.name,palette[i]]));
 // Competition ranking: tied scores share their rank (e.g. 1, 2, 2, 4).
 // Always rank all 11 contestants, independent of the visibility filter.
-const ranksByDay=POOL.history.map(record=>{
+const officialRanks=POOL.history.map(record=>{
   const scores=people.map(person=>({name:person.name,points:record[person.name]}))
     .sort((a,b)=>b.points-a.points);
   const ranks={};
@@ -490,9 +571,12 @@ const ranksByDay=POOL.history.map(record=>{
   });
   return ranks;
 });
+let ranksByDay=officialRanks;
 const parseDate = d => { const p=d.split("-").map(Number); return Date.UTC(p[0],p[1]-1,p[2],23,59,59); };
 const firstTime = Date.parse(POOL.start+"T00:00:00Z");
 const lastTime = parseDate(POOL.end);
+const oneDay=86400000;
+const initialZoom=100*(Math.max(0,POOL.history.length-3)*oneDay)/(lastTime-firstTime);
 const fmtDate = x => new Intl.DateTimeFormat("en-CA",{month:"short",day:"numeric",timeZone:"UTC"}).format(new Date(x));
 const fmtDelta = x => (x>0?"+":"") + x.toFixed(1);
 const asUTCDate = date => Date.parse(date+"T12:00:00Z");
@@ -504,6 +588,7 @@ if (document.getElementById("leaderAsOf")) document.getElementById("leaderAsOf")
 document.getElementById("standingsAsOf").textContent=longDate(POOL.end)+"";
 document.getElementById("chart").setAttribute("aria-label","Interactive fantasy hockey cumulative points chart through "+longDate(POOL.end));
 let displayMode="points";
+const rangeButtons=document.querySelectorAll(".range-btn[data-days]");
 const cumulativeLines=Object.fromEntries(people.map(c=>[
   c.name, [[firstTime,0],...POOL.history.map(r=>[parseDate(r.date),r[c.name]])]
 ]));
@@ -512,19 +597,35 @@ const rateLines=Object.fromEntries(people.map(c=>[
 ]));
 const paceCumulative=[[firstTime,0],...POOL.history.map(r=>[parseDate(r.date),r["Median Pace"]])];
 const paceRate=[[firstTime,POOL.benchmarkPointsPerDay],...POOL.history.map(r=>[parseDate(r.date),POOL.benchmarkPointsPerDay])];
-const datasets = people.map((c,i)=>({
-  name:c.name, type:"line", smooth:false, showSymbol:false, symbol:"circle", symbolSize:5, connectNulls:false,
-  data:cumulativeLines[c.name],
-  lineStyle:{width:2.65,color:colors[c.name],opacity:.95}, itemStyle:{color:colors[c.name]},
-  emphasis:{focus:"series",lineStyle:{width:4.3}}, blur:{lineStyle:{opacity:.24}},
-  animation:false, z:4+i
-}));
-const baseline = {
-  name:benchmarkName, type:"line", showSymbol:false, smooth:false, animation:false, z:1,
-  data:paceCumulative,
-  lineStyle:{color:"#2c4057",width:2.9,type:"dashed",opacity:.82}, itemStyle:{color:"#2c4057"}
-};
-datasets.push(baseline);
+function contestantLine(person,index,records,official=false,changed=false) {
+  const name=person.name;
+  const rate=displayMode==="rate";
+  const data=records===POOL.history ? (rate?rateLines[name]:cumulativeLines[name])
+    : [[firstTime,rate?null:0],...records.map((row,i)=>[parseDate(row.date),rate?row[name]/(i+1):row[name]])];
+  return {
+    id:(official?"official-":"pool-")+name, name:official?name+" · Official":name, owner:name,
+    label:official?name+" · Official":changed?name+" · What If":name,
+    type:"line",smooth:false,showSymbol:false,symbol:"circle",symbolSize:5,connectNulls:false,data,
+    lineStyle:{width:official?2:2.65,color:colors[name],opacity:official?.64:.95,type:official?"dashed":"solid"},
+    itemStyle:{color:colors[name]},emphasis:{focus:"series",lineStyle:{width:4.3}},blur:{lineStyle:{opacity:.24}},
+    animation:false,z:official?2:4+index,
+  };
+}
+function chartDatasets() {
+  const series=[];
+  people.forEach((person,index)=>{
+    const changed=comparison && view.history.some((row,i)=>row[person.name]!==POOL.history[i][person.name]);
+    series.push(contestantLine(person,index,view.history,false,changed));
+    if(changed)series.push(contestantLine(person,index,POOL.history,true));
+  });
+  series.push({
+    id:"benchmark", name:benchmarkName, label:benchmarkName, type:"line", showSymbol:false, smooth:false, animation:false, z:1,
+    data:displayMode==="rate"?paceRate:paceCumulative,
+    lineStyle:{color:"#2c4057",width:2.9,type:"dashed",opacity:.82}, itemStyle:{color:"#2c4057"}
+  });
+  return series;
+}
+let datasets=chartDatasets();
 const chart = echarts.init(document.getElementById("chart"),null,{renderer:"svg"});
 const bars = echarts.init(document.getElementById("rangeBars"),null,{renderer:"svg"});
 const compactChart=()=>window.innerWidth<=760;
@@ -543,14 +644,16 @@ const option = {
     formatter:function(items) {
       if(!items || !items.length) return "";
       const day=fmtDate(items[0].axisValue);
-      const entries=items.filter(item=>visibility[item.seriesName]!==false)
-        .map(item=>({name:item.seriesName,value:item.data && item.data[1],color:item.color}))
+      const entries=items.map(item=>{
+        const series=datasets.find(s=>s.name===item.seriesName);
+        return {name:series?.label??item.seriesName,value:item.data?.[1],color:item.color};
+      })
         .filter(x=>Number.isFinite(x.value)).sort((a,b)=>b.value-a.value);
       return '<div style="font-weight:800;font-size:12px;margin-bottom:7px">'+day+
         '<span style="font-weight:500;font-size:10px;color:#63768b"> · '+(displayMode==="rate"?"season-to-date pts/day":"total points")+'</span></div>'+
         entries.map(e=>'<div style="display:flex;gap:12px;align-items:center;justify-content:space-between;margin:4px 0">'+
           '<span style="display:flex;gap:6px;align-items:center"><i style="background:'+e.color+';width:8px;height:8px;border-radius:50%;display:inline-block"></i>'+
-          e.name.replace(/&/g,"&amp;").replace(/</g,"&lt;")+'</span><b>'+(displayMode==="rate"?e.value.toFixed(2):e.value.toFixed(0))+'</b></div>').join("");
+          htmlText(e.name)+'</span><b>'+(displayMode==="rate"?e.value.toFixed(2):e.value.toFixed(0))+'</b></div>').join("");
     }
   },
   xAxis:{
@@ -565,8 +668,8 @@ const option = {
     splitLine:{show:true,lineStyle:{color:"#e7edf4",width:1}}
   },
   dataZoom:[
-    {type:"inside",xAxisIndex:0,filterMode:"none",start:Math.max(0,100*(lastTime-firstTime-2*86400000)/(lastTime-firstTime)),end:100,zoomOnMouseWheel:true,moveOnMouseMove:true,moveOnMouseWheel:false,preventDefaultMouseMove:false},
-    {type:"slider",xAxisIndex:0,filterMode:"none",start:Math.max(0,100*(lastTime-firstTime-2*86400000)/(lastTime-firstTime)),end:100,height:24,bottom:13,
+    {type:"inside",xAxisIndex:0,filterMode:"none",start:initialZoom,end:100,zoomOnMouseWheel:true,moveOnMouseMove:true,moveOnMouseWheel:false,preventDefaultMouseMove:false},
+    {type:"slider",xAxisIndex:0,filterMode:"none",start:initialZoom,end:100,height:24,bottom:13,
       borderColor:"#dde7f1",backgroundColor:"#f6f9fc",fillerColor:"rgba(42,127,195,.13)",
       handleStyle:{color:"#2a83c2",borderColor:"#fff"},handleSize:17,
       textStyle:{color:"#647b94",fontSize:10},brushSelect:false,showDataShadow:false}
@@ -577,51 +680,75 @@ chart.setOption(option);
 bars.setOption({
   animation:false,
   grid:barGutters(),
-  tooltip:{trigger:"item",confine:true,formatter:p=>p.name+": <b>"+p.data.earnedPoints+" points</b> in "+p.data.days+" day(s) · "+(p.data.earnedPoints/p.data.days).toFixed(2)+" pts/day"},
+  tooltip:{trigger:"axis",axisPointer:{type:"shadow"},confine:true,formatter(items){
+    const entries=items.filter(p=>p.data?.earnedPoints!=null);
+    if(!entries.length)return "";
+    return "<b>"+htmlText(entries[0].name)+"</b><br>"+entries.map(p=>
+      (comparison?p.seriesName+" · ":"")+p.data.earnedPoints+" pts · "+(p.data.earnedPoints/p.data.days).toFixed(2)+" pts/day").join("<br>");
+  }},
   xAxis:{type:"value",min:0,max:260,axisLabel:{color:"#72839a",fontSize:10},axisLine:{show:false},axisTick:{show:false},splitLine:{show:true,lineStyle:{color:"#e7edf4"}}},
   yAxis:{type:"category",data:people.map(p=>p.name),inverse:true,axisLabel:{color:"#34516d",fontSize:12,fontWeight:650},axisLine:{show:false},axisTick:{show:false}},
-  series:[{type:"bar",barMaxWidth:20,barCategoryGap:"32%",itemStyle:{borderRadius:[0,4,4,0]},label:{show:true,position:"right",distance:5,color:"#233d59",fontSize:11,fontWeight:750,formatter:p=>displayMode==="rate"?p.value.toFixed(2):String(p.value)},data:[]}]
+  series:[
+    {name:"Official",type:"bar",barMaxWidth:20,barGap:"-100%",barCategoryGap:"32%",data:[],z:4},
+    {name:"What If",type:"bar",barMaxWidth:20,barGap:"-100%",itemStyle:{borderRadius:[0,4,4,0]},label:{show:true,position:"right",distance:5,color:"#233d59",fontSize:11,fontWeight:750,formatter:p=>displayMode==="rate"?p.value.toFixed(2):String(p.value)},data:[]},
+  ]
 });
 const legendEl=document.getElementById("legend");
 const standingsEl=document.getElementById("standings");
-const standingsRows={};
-const leaderTotal=people[0].actualPoints;
-const thirdPlaceTotal=people[2].actualPoints;
-const currentRanks=ranksByDay[ranksByDay.length-1];
-const currentRankSizes={};
-people.forEach(p=>{currentRankSizes[currentRanks[p.name]]=(currentRankSizes[currentRanks[p.name]]||0)+1;});
+const standingsRows=Object.create(null);
+const legendScores=Object.create(null);
+let leaderTotal,thirdPlaceTotal,currentRanks,currentRankSizes;
 const rankLabel=name=>(currentRankSizes[currentRanks[name]]>1?"T-":"")+currentRanks[name];
-people.forEach((person,index)=>{
+officialPeople.forEach(person=>{
   const btn=document.createElement("button");
   btn.className="legend-chip";btn.type="button";btn.setAttribute("aria-pressed","true");
-  btn.innerHTML='<span class="swatch" style="background:'+colors[person.name]+'"></span><span class="name"></span><span class="score">'+person.actualPoints+'</span>';
+  btn.innerHTML='<span class="swatch" style="background:'+colors[person.name]+'"></span><span class="name"></span><span class="score"></span>';
   btn.querySelector(".name").textContent=person.name;
+  legendScores[person.name]=btn.querySelector(".score");
   btn.addEventListener("click",()=>{visibility[person.name]=!visibility[person.name];btn.setAttribute("aria-pressed",String(visibility[person.name]));updateSeries();});
   legendEl.appendChild(btn);
-  const delta=person.actualPoints-POOL.benchmarkPointsPerDay*POOL.days;
-  const behindLeader=Math.max(0,leaderTotal-person.actualPoints);
-  const behindMoney=Math.max(0,thirdPlaceTotal-person.actualPoints);
-  const tr=document.createElement("tr");
-  tr.className=behindMoney===0?"money-row":"";
-  tr.innerHTML='<td class="rank">'+rankLabel(person.name)+'</td>'+
-    '<td><span class="name-dot" style="background:'+colors[person.name]+'"></span></td>'+
-    '<td class="numeric"><strong>'+person.actualPoints+'</strong></td>'+
-    '<td class="numeric">'+behindLeader+'</td>'+
-    '<td class="numeric '+(behindMoney===0?"in-money":"")+'">'+behindMoney+'</td>'+
-    '<td class="numeric '+(delta>=0?"positive":"negative")+'">'+fmtDelta(delta)+'</td>';
-  tr.children[1].appendChild(document.createTextNode(person.name));
-  standingsEl.appendChild(tr);
-  standingsRows[person.name]=tr;
 });
-if (document.getElementById("leaderName")) document.getElementById("leaderName").textContent=people[0].name;
-if (document.getElementById("leaderPts")) document.getElementById("leaderPts").textContent=people[0].actualPoints;
-if (document.getElementById("leaderMargin")) document.getElementById("leaderMargin").textContent=(people[0].actualPoints-people[1].actualPoints)+" pts";
-if (document.getElementById("medianPoints")) document.getElementById("medianPoints").textContent=POOL.medianPoints+" pts";
-document.getElementById("thirdPlaceName").textContent=people.filter(p=>p.actualPoints===thirdPlaceTotal).map(p=>p.name).join(" / ");
-document.getElementById("moneyCutoff").textContent=thirdPlaceTotal;
+function renderStandings(){
+  leaderTotal=people[0].actualPoints;
+  thirdPlaceTotal=people[2].actualPoints;
+  currentRanks=ranksByDay.at(-1);
+  currentRankSizes={};
+  people.forEach(p=>{currentRankSizes[currentRanks[p.name]]=(currentRankSizes[currentRanks[p.name]]||0)+1;});
+  standingsEl.replaceChildren();
+  people.forEach(person=>{
+    const name=person.name;
+    const actual=POOL.history.at(-1)[name];
+    legendScores[name].textContent=person.actualPoints;
+    addDelta(legendScores[name],person.actualPoints,actual);
+    const delta=person.actualPoints-POOL.benchmarkPointsPerDay*POOL.days;
+    const behindLeader=leaderTotal-person.actualPoints;
+    const behindMoney=Math.max(0,thirdPlaceTotal-person.actualPoints);
+    const tr=document.createElement("tr");
+    tr.className=behindMoney===0?"money-row":"";
+    tr.hidden=!visibility[name];
+    tr.innerHTML='<td class="rank">'+rankLabel(name)+'</td>'+
+      '<td><span class="name-dot" style="background:'+colors[name]+'"></span></td>'+
+      '<td class="numeric"><strong>'+person.actualPoints+'</strong></td>'+
+      '<td class="numeric">'+behindLeader+'</td>'+
+      '<td class="numeric '+(behindMoney===0?"in-money":"")+'">'+behindMoney+'</td>'+
+      '<td class="numeric '+(delta>=0?"positive":"negative")+'">'+fmtDelta(delta)+'</td>';
+    tr.children[1].appendChild(document.createTextNode(name));
+    addDelta(tr.children[0],currentRanks[name],officialRanks.at(-1)[name],{unit:" rank",lower:true});
+    addDelta(tr.children[2],person.actualPoints,actual,{unit:" pts",percent:true});
+    addDelta(tr.children[3],behindLeader,officialPeople[0].actualPoints-actual,{unit:" pts",lower:true});
+    addDelta(tr.children[4],behindMoney,Math.max(0,officialPeople[2].actualPoints-actual),{unit:" pts",lower:true});
+    addDelta(tr.children[5],delta,actual-POOL.benchmarkPointsPerDay*POOL.days,{decimals:1,unit:" pts"});
+    standingsEl.appendChild(tr);
+    standingsRows[name]=tr;
+  });
+  document.getElementById("thirdPlaceName").textContent=people.filter(p=>p.actualPoints===thirdPlaceTotal).map(p=>p.name).join(" / ");
+  const money=document.getElementById("moneyCutoff");
+  money.textContent=thirdPlaceTotal;
+  addDelta(money,thirdPlaceTotal,officialPeople[2].actualPoints);
+}
+renderStandings();
 let currentRange=[firstTime,lastTime];
 let zoomJob=null;
-const oneDay=86400000;
 const shortDate=d=>new Intl.DateTimeFormat("en-CA",{month:"short",day:"numeric",timeZone:"UTC"}).format(new Date(d+12*3600000));
 const labelLayer=document.getElementById("endLabelLayer");
 const labelSvg=document.getElementById("endLabelLinks");
@@ -640,6 +767,7 @@ function positionLineNames(){
   labelSvg.replaceChildren();
   const entries=[];
   for(const series of datasets){
+    if(series.id.startsWith("official-"))continue;
     const el=labelText[series.name];
     if(!el)continue;
     el.style.display="none";
@@ -691,7 +819,7 @@ let lastPuckRenderKey="";
 function renderPuckBoard(start,end){
   const active=people.filter(person=>visibility[person.name]);
   const days=end-start+1;
-  const key=start+"|"+end+"|"+active.map(person=>person.name).join("|");
+  const key=JSON.stringify([start,end,active.map(person=>person.name)]);
   if(key===lastPuckRenderKey)return;
   lastPuckRenderKey=key;
   // Fixed-width columns: a wider date range scrolls, never squeezes the pucks.
@@ -732,15 +860,15 @@ function renderPuckBoard(start,end){
     th.appendChild(document.createTextNode(person.name));
     tr.appendChild(th);
     for(let day=start;day<=end;day++){
-      const record=POOL.history[day];
-      const previous=day?POOL.history[day-1][person.name]:0;
-      const points=record[person.name]-previous;
+      const record=view.history[day];
+      const points=earned(view.history,day,person.name);
       const td=document.createElement("td");
       td.className=points===0?"zero":"";
       const rankShift=day>0?ranksByDay[day-1][person.name]-ranksByDay[day][person.name]:0;
       const rankDescription=rankShift>0?", rose "+rankShift+" rank"+(rankShift===1?"":"s")
         :rankShift<0?", fell "+(-rankShift)+" rank"+(rankShift===-1?"":"s"): ", rank unchanged";
-      td.setAttribute("aria-label",person.name+" scored "+points+" point"+(points===1?"":"s")+" on "+record.date+rankDescription);
+      td.setAttribute("aria-label",person.name+" scored "+points+" point"+(points===1?"":"s")+" on "+record.date+rankDescription+
+        (comparison?", official "+earned(POOL.history,day,person.name)+" points":""));
       const heading=document.createElement("div");
       heading.className="day-heading";
       const count=document.createElement("span");
@@ -773,6 +901,11 @@ function renderPuckBoard(start,end){
       }
       td.appendChild(heading);
       td.appendChild(pucks);
+      if(comparison){
+        const officialShift=day>0?officialRanks[day-1][person.name]-officialRanks[day][person.name]:0;
+        addDelta(td,points,earned(POOL.history,day,person.name),{unit:" pts"});
+        addDelta(td,rankShift,officialShift,{unit:" places"});
+      }
       tr.appendChild(td);
     }
     tbody.appendChild(tr);
@@ -794,7 +927,7 @@ const rankChangesEl=document.getElementById("rankChanges");
 let lastRankRenderKey="";
 function renderRankChanges(begin,finish){
   const active=people.filter(person=>visibility[person.name]);
-  const key=begin+"|"+finish+"|"+active.map(person=>person.name).join("|");
+  const key=JSON.stringify([begin,finish,active.map(person=>person.name)]);
   if(key===lastRankRenderKey)return;
   lastRankRenderKey=key;
   const prior=begin>0?begin-1:0;
@@ -805,7 +938,9 @@ function renderRankChanges(begin,finish){
   const items=[];
   for(const person of active){
     const movement=startRanks[person.name]-endRanks[person.name];
-    if(movement===0)continue;
+    const officialMove=officialRanks[prior][person.name]-officialRanks[finish][person.name];
+    const changed=comparison&&(officialRanks[prior][person.name]!==startRanks[person.name] || officialRanks[finish][person.name]!==endRanks[person.name]);
+    if(movement===0&&!changed)continue;
     const item=document.createElement("div");
     item.className="rank-change-item";
     const dot=document.createElement("span");
@@ -816,12 +951,16 @@ function renderRankChanges(begin,finish){
     name.className="rank-change-name";
     name.textContent=person.name;
     const direction=document.createElement("span");
-    direction.className="rank-move "+(movement>0?"rank-up":"rank-down");
-    direction.textContent=(movement>0?"▲ ":"▼ ")+Math.abs(movement);
+    direction.className="rank-move "+(movement>0?"rank-up":movement<0?"rank-down":"");
+    direction.textContent=movement ? (movement>0?"▲ ":"▼ ")+Math.abs(movement) : "—";
     const positions=document.createElement("span");
     positions.className="rank-position";
     positions.textContent="#"+startRanks[person.name]+" → #"+endRanks[person.name];
     item.append(dot,name,direction,positions);
+    if(changed){
+      addOfficial(item,"#"+officialRanks[prior][person.name]+" → #"+officialRanks[finish][person.name]);
+      addDelta(item,movement,officialMove,{unit:" places"});
+    }
     items.push(item);
   }
   if(!items.length){
@@ -832,24 +971,70 @@ function renderRankChanges(begin,finish){
   }
   rankChangesEl.replaceChildren(...items);
 }
+function renderComparisonRange(range,active){
+  const root=document.getElementById("wiSummary");
+  root.hidden=!range;
+  root.replaceChildren();
+  if(!range)return;
+  const table=document.createElement("table");
+  table.createCaption().textContent="Selected dates · "+range.first+" to "+range.last;
+  const columns=[
+    ["Contestant"],
+    ["Points","points",0," pts",false,true],
+    ["Points/day","pointsPerDay",2," pts/day"],
+    ["Points/player-game","pointsPerPlayerGame",2," pts/gm"],
+    ["Ending rank","rank",0," rank",true],
+    ["Behind third","pointsBehindThird",0," pts",true],
+  ];
+  const head=table.createTHead().insertRow();
+  for(const [label] of columns){
+    const th=document.createElement("th");th.scope="col";th.textContent=label;head.append(th);
+  }
+  const body=table.createTBody();
+  const lastActual=comparison.actual.days.find(day=>day.date===range.last);
+  const lastScenario=comparison.hypothetical.days.find(day=>day.date===range.last);
+  for(const {name} of active){
+    const id=comparison.idsByName.get(name);
+    const tr=body.insertRow();
+    tr.insertCell().textContent=name;
+    for(const [,metric,decimals,unit,lower,percent] of columns.slice(1)){
+      const value=(range.hypothetical[metric]??lastScenario[metric])[id];
+      const actual=(range.actual[metric]??lastActual[metric])[id];
+      const cell=tr.insertCell();
+      cell.textContent=value==null?"—":value.toFixed(decimals);
+      addDelta(cell,value,actual,{decimals,unit,lower,percent});
+    }
+  }
+  if(!active.length){
+    const cell=body.insertRow().insertCell();cell.colSpan=columns.length;cell.textContent="Select a contestant to show comparisons.";
+  }
+  root.append(table);
+}
 function updateRangeBars(){
-  // A selected date contributes every NHL point awarded on that calendar date.
   const [begin,finish]=visibleDayIndices();
   const count=finish-begin+1;
-  const atEnd=POOL.history[finish];
-  const before=begin===0?null:POOL.history[begin-1];
+  const atEnd=view.history[finish];
+  const before=begin===0?null:view.history[begin-1];
   const active=people.filter(person=>visibility[person.name]);
-  const values=active.map(person=>({
-    name:person.name,
-    earnedPoints:atEnd[person.name]-(before?before[person.name]:0),days:count,
-    value:displayMode==="rate"?(atEnd[person.name]-(before?before[person.name]:0))/count:atEnd[person.name]-(before?before[person.name]:0),
-    itemStyle:{color:colors[person.name]}
-  }));
+  const range=comparison?.range(view.history[begin].date,atEnd.date);
+  renderComparisonRange(range,active);
+  const scale=displayMode==="rate"?count:1;
+  const values=active.map(({name})=>{
+    const points=atEnd[name]-(before?before[name]:0);
+    return {name,earnedPoints:points,days:count,value:points/scale,itemStyle:{color:colors[name]}};
+  });
+  const official=values.map(value=>{
+    if(!range)return null;
+    const points=range.actual.points[comparison.idsByName.get(value.name)];
+    return points===value.earnedPoints?null:{...value,earnedPoints:points,value:points/scale,
+      itemStyle:{color:"transparent",borderColor:colors[value.name],borderWidth:1.75,borderType:"dashed",barBorderRadius:3}};
+  });
   const pace=POOL.benchmarkPointsPerDay*(displayMode==="rate"?1:count);
-  const highest=Math.max(pace,...values.map(v=>v.value));
-  document.getElementById("periodLabel").textContent=shortDate(Date.parse(POOL.history[begin].date+"T00:00:00Z"))+" – "+shortDate(Date.parse(atEnd.date+"T00:00:00Z"))+" · "+count+(count===1?" day":" days");
+  const highest=Math.max(pace,...values.map(v=>v.value),...official.map(v=>v?.value??0));
+  document.getElementById("periodLabel").textContent=shortDate(Date.parse(view.history[begin].date+"T00:00:00Z"))+" – "+shortDate(Date.parse(atEnd.date+"T00:00:00Z"))+" · "+count+(count===1?" day":" days");
   document.getElementById("barBenchmark").textContent=displayMode==="rate"?"4.5 points/day reference":"4.5/day pace: "+pace.toFixed(1)+" pts";
-  fromField.value=POOL.history[begin].date;
+  document.getElementById("wiBarKey").hidden=!official.some(Boolean);
+  fromField.value=view.history[begin].date;
   toField.value=atEnd.date;
   const tick=displayMode==="rate"?0.5:5;
   document.getElementById("barEmpty").hidden=active.length>0;
@@ -862,7 +1047,7 @@ function updateRangeBars(){
   bars.setOption({
     yAxis:{data:active.map(person=>person.name)},
     xAxis:{max:Math.max(tick,Math.ceil(highest*1.15/tick)*tick),axisLabel:{formatter:v=>displayMode==="rate"?Number(v).toFixed(1):String(v)}},
-    series:[{data:values,markLine:{silent:true,symbol:"none",label:{show:false},lineStyle:{color:"#2c4057",type:"dashed",width:2,opacity:.86},data:[{xAxis:pace}]}}]
+    series:[{data:official},{data:values,markLine:{silent:true,symbol:"none",label:{show:false},lineStyle:{color:"#2c4057",type:"dashed",width:2,opacity:.86},data:[{xAxis:pace}]}}]
   });
 }
 function currentZoomBounds(){
@@ -889,7 +1074,7 @@ function fitYAxis(){
   const [visibleStart,visibleEnd]=visibleDayIndices();
   renderPuckBoard(visibleStart,visibleEnd);
   renderRankChanges(visibleStart,visibleEnd);
-  const selected=datasets.filter(s=>s.name===benchmarkName||visibility[s.name]);
+  const selected=datasets.filter(s=>!s.owner||visibility[s.owner]);
   let min=Infinity,max=-Infinity;
   for(const s of selected){
     const values=[interpolateAt(s.data,currentRange[0]),interpolateAt(s.data,currentRange[1])];
@@ -905,7 +1090,7 @@ function fitYAxis(){
   const yMax=Math.ceil((max+margin)/step)*step;
   chart.setOption({yAxis:{min:yMin,max:Math.max(yMax,yMin+(displayMode==="rate"?.5:5))}},{lazyUpdate:false});
   requestAnimationFrame(positionLineNames);
-  for(const button of document.querySelectorAll(".range-btn")){
+  for(const button of rangeButtons){
     const days=button.dataset.days;
     const expectedStart=days==="all"?firstTime:Math.max(firstTime,lastTime-Number(days)*oneDay+1000);
     const matches=Math.abs(currentRange[0]-expectedStart)<8640000 && Math.abs(currentRange[1]-lastTime)<8640000;
@@ -919,26 +1104,26 @@ function scheduleFit(){
 chart.on("datazoom",scheduleFit);
 function updateSeries(){
   document.dispatchEvent(new Event("pool-visibility"));
-  const selected={};
-  for(const c of people)selected[c.name]=visibility[c.name];
-  selected[benchmarkName]=true;
+  const selected=Object.fromEntries(datasets.map(s=>[s.name,!s.owner||visibility[s.owner]]));
   const count=people.filter(c=>visibility[c.name]).length;
   document.getElementById("selectionCount").textContent="("+count+" of "+people.length+" shown · tap to hide/show)";
   for(const person of people)standingsRows[person.name].hidden=!visibility[person.name];
   chart.setOption({legend:{selected}},{lazyUpdate:false});
   fitYAxis();
 }
+function refreshChart(){
+  datasets=chartDatasets();
+  chart.setOption({
+    series:datasets,
+    legend:{data:datasets.map(s=>s.name),selected:Object.fromEntries(datasets.map(s=>[s.name,!s.owner||visibility[s.owner]]))},
+  },{replaceMerge:["series"]});
+  document.getElementById("wiLineKey").hidden=!datasets.some(s=>s.id.startsWith("official-"));
+}
 function setDisplayMode(mode){
   if(mode!=="points"&&mode!=="rate")return;
   displayMode=mode;
-  for(const series of datasets){
-    if(series.name===benchmarkName)series.data=mode==="rate"?paceRate:paceCumulative;
-    else series.data=mode==="rate"?rateLines[series.name]:cumulativeLines[series.name];
-  }
-  chart.setOption({
-    series:datasets.map(s=>({name:s.name,data:s.data})),
-    yAxis:{axisLabel:{formatter:v=>mode==="rate"?Number(v).toFixed(2):String(v)}}
-  });
+  refreshChart();
+  chart.setOption({yAxis:{axisLabel:{formatter:v=>mode==="rate"?Number(v).toFixed(2):String(v)}}});
   document.querySelectorAll(".mode-btn").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.mode===mode)));
   document.getElementById("lineTitle").textContent=mode==="rate"?"Season-to-date scoring pace":"Cumulative fantasy points";
   document.getElementById("lineSubtitle").textContent="";
@@ -967,7 +1152,7 @@ function setDateRange(days){
   const lower=days==="all"?firstTime:Math.max(firstTime,lastTime-Number(days)*oneDay+1000);
   const from=new Date(lower).toISOString().slice(0,10);
   setDateWindow(from,POOL.end);
-  document.querySelectorAll(".range-btn").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.days===String(days))));
+  rangeButtons.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.days===String(days))));
 }
 document.getElementById("datesForm").addEventListener("submit",event=>{
   event.preventDefault();
@@ -982,7 +1167,7 @@ document.getElementById("datesForm").addEventListener("submit",event=>{
   error.hidden=true;
   setDateWindow(from,to);
 });
-document.querySelectorAll(".range-btn").forEach(btn=>btn.addEventListener("click",()=>setDateRange(btn.dataset.days)));
+rangeButtons.forEach(btn=>btn.addEventListener("click",()=>setDateRange(btn.dataset.days)));
 document.getElementById("reset").addEventListener("click",()=>setDateRange("3"));
 document.getElementById("showAll").addEventListener("click",()=>{
   for(const name of Object.keys(visibility))visibility[name]=true;
@@ -996,8 +1181,8 @@ window.addEventListener("resize",()=>{
 });
 function renderDailyUpdate(){
   const latestIndex=POOL.history.length-1;
-  const latest=POOL.history[latestIndex];
-  const previous=latestIndex>0?POOL.history[latestIndex-1]:null;
+  const latest=view.history[latestIndex];
+  const previous=latestIndex>0?view.history[latestIndex-1]:null;
   const latestLabel=fmtDate(Date.parse(latest.date+"T12:00:00Z"));
   const todayParts=Object.fromEntries(new Intl.DateTimeFormat("en-US",{
     timeZone:"America/Toronto",year:"numeric",month:"2-digit",day:"2-digit"
@@ -1034,15 +1219,26 @@ function renderDailyUpdate(){
       const score=document.createElement("strong");
       score.style.color="#176fc0";
       score.textContent=scorer.points+" pts";
+      addDelta(score,scorer.points,earned(POOL.history,latestIndex,scorer.name),{unit:" pts",percent:true});
       person.append(dot,name,score);
       scorerList.appendChild(person);
     }
   }
-  document.getElementById("dailyScoringNote").textContent="";
+  const scoringNote=document.getElementById("dailyScoringNote");
+  scoringNote.textContent="";
+  if(comparison){
+    const officialScores=officialPeople.map(({name})=>({name,points:earned(POOL.history,latestIndex,name)}));
+    const officialHigh=Math.max(...officialScores.map(entry=>entry.points));
+    const winners=entries=>entries.map(entry=>entry.name).sort().join(", ");
+    const officialWinners=winners(officialScores.filter(entry=>entry.points===officialHigh));
+    if(officialHigh!==high||officialWinners!==winners(dailyScores.filter(entry=>entry.points===high))){
+      addOfficial(scoringNote,officialHigh ? officialWinners+" · "+officialHigh+" pts" : "no points scored");
+    }
+  }
   const movers=document.getElementById("dailyMovers");
   movers.replaceChildren();
   const dailyShifts=latestIndex>0?people.map(person=>({
-    name:person.name,change:ranksByDay[latestIndex-1][person.name]-ranksByDay[latestIndex][person.name]
+    name:person.name,dateIndex:latestIndex,change:ranksByDay[latestIndex-1][person.name]-ranksByDay[latestIndex][person.name]
   })).filter(p=>p.change!==0):[];
   const showMoves=(entries)=>{
     for(const entry of entries){
@@ -1057,6 +1253,9 @@ function renderDailyUpdate(){
       move.className="rank-move "+(entry.change>0?"rank-up":"rank-down");
       move.textContent=(entry.change>0?"▲ ":"▼ ")+Math.abs(entry.change);
       row.append(dot,name,move);
+      if(comparison&&entry.dateIndex>0){
+        addDelta(row,entry.change,officialRanks[entry.dateIndex-1][entry.name]-officialRanks[entry.dateIndex][entry.name],{unit:" places"});
+      }
       movers.appendChild(row);
     }
   };
@@ -1068,7 +1267,7 @@ function renderDailyUpdate(){
     let priorClimbers=null,priorDay=null;
     for(let d=latestIndex-1;d>=1;d--){
       const found=people.map(person=>({
-        name:person.name,change:ranksByDay[d-1][person.name]-ranksByDay[d][person.name]
+        name:person.name,dateIndex:d,change:ranksByDay[d-1][person.name]-ranksByDay[d][person.name]
       })).filter(p=>p.change>0);
       if(found.length){priorClimbers=found;priorDay=POOL.history[d].date;break;}
     }
@@ -1082,6 +1281,16 @@ function renderDailyUpdate(){
       empty.textContent="No rank increases recorded so far.";
       movers.appendChild(empty);
       document.getElementById("dailyRankNote").textContent="No ranks changed on "+latestLabel+".";
+    }
+  }
+  if(comparison&&latestIndex>0){
+    const changed=officialPeople.filter(({name})=>officialRanks[latestIndex-1][name]!==officialRanks[latestIndex][name]);
+    const old=changed.map(({name})=>name+" "+sign(officialRanks[latestIndex-1][name]-officialRanks[latestIndex][name])).sort().join(", ");
+    const next=dailyShifts.map(({name,change})=>name+" "+sign(change)).sort().join(", ");
+    if(old!==next){
+      const note=document.getElementById("dailyRankNote");
+      if(note.textContent)note.append(document.createElement("br"));
+      addOfficial(note,old||"no rank moves");
     }
   }
   const seasonEnd="2027-04-10";
@@ -1107,6 +1316,8 @@ function renderDailyUpdate(){
     const points=document.createElement("span");
     points.className="money-points";
     points.textContent=person.actualPoints+" pts";
+    addDelta(points,person.actualPoints,POOL.history.at(-1)[person.name]);
+    addDelta(place,placement,officialRanks.at(-1)[person.name],{unit:" rank",lower:true});
     const dot=document.createElement("span");dot.className="name-dot";dot.style.background=colors[person.name];const upper=document.createElement("div");upper.className="money-top";upper.append(place,points);const lower=document.createElement("div");lower.className="money-bottom";lower.append(dot,name);row.append(upper,lower);
     money.appendChild(row);
   });
@@ -1114,12 +1325,49 @@ function renderDailyUpdate(){
   document.getElementById("dailyMoneyNote").textContent=cutoffTied
     ?"Third-place tie: prize allocation needs the pool's tiebreak rule. Through "+latestLabel+"."
     :"";
+  if(comparison){
+    const actualPaid=officialPeople.filter(p=>p.actualPoints>=officialPeople[2].actualPoints).map(p=>p.name).sort().join(", ");
+    const paid=people.filter(p=>p.actualPoints>=thirdPlaceTotal).map(p=>p.name).sort().join(", ");
+    if(paid!==actualPaid){
+      const note=document.getElementById("dailyMoneyNote");
+      if(note.textContent)note.append(document.createElement("br"));
+      addOfficial(note,actualPaid);
+    }
+  }
   document.getElementById("dailyFreshness").textContent=stale
     ?"Scoring has not been imported for "+yesterdayISO+" or later; latest available games are "+latestLabel+". The season percentage uses today's calendar date."
     :"";
 }
 renderDailyUpdate();
 requestAnimationFrame(fitYAxis);
+if(POOL.whatIf){
+  const details=scenarioSection.querySelector("details");
+  let loading=false;
+  details.addEventListener("toggle",async()=>{
+    if(!details.open||loading)return;
+    const message=scenarioSection.querySelector(".wi-loading");
+    loading=true;
+    message.textContent="Loading scoring history…";
+    try{
+      const {mountWhatIf}=await import("./what-if/what_if_panel.mjs");
+      await mountWhatIf(scenarioSection,POOL,next=>{
+        comparison=next;
+        view=next?.pool??POOL;
+        people=next?view.contestants.slice().sort((a,b)=>b.actualPoints-a.actualPoints):officialPeople;
+        ranksByDay=next?.ranks??officialRanks;
+        lastPuckRenderKey=lastRankRenderKey="";
+        renderStandings();
+        renderDailyUpdate();
+        refreshChart();
+        fitYAxis();
+        document.dispatchEvent(new Event("pool-scenario"));
+      });
+    }catch{
+      loading=false;
+      message.textContent="What If is unavailable. Close and reopen this panel to retry.";
+    }
+  });
+}
 </script>
 
 <div class="jump-nav" id="jumpNav">
@@ -1145,7 +1393,7 @@ requestAnimationFrame(fitYAxis);
   let number=0;
   for(const section of sections){
     const heading=section.querySelector("h2");
-    if(!heading)continue;
+    if(!heading||section.hidden)continue;
     if(!section.id)section.id="jump-section-"+(++number);
     const label=heading.textContent.trim();
     if(!label)continue;
@@ -1173,8 +1421,12 @@ requestAnimationFrame(fitYAxis);
 
 <!-- player-board-script -->
 <script>(() => {
-  const data = POOL.playerBoard, panel = document.getElementById("player-board");
-  const rows = data.rows, size = 20;
+  const panel = document.getElementById("player-board");
+  const officialRows=rankPlayers(POOL.playerBoard.rows),size=20;
+  let rows=officialRows;
+  const rowKey=r=>JSON.stringify([r.owner,r.id]);
+  const officialByKey=new Map(officialRows.map(r=>[rowKey(r),r]));
+  const officialByPlayer=new Map(officialRows.map(r=>[r.id,r]));
   const make = (tag,text) => {const e=document.createElement(tag); if(text!==undefined)e.textContent=text;return e;};
   const tools=panel.querySelector(".pb-tools"), body=panel.querySelector("tbody");
   const nav=panel.querySelector(".pb-nav"), [prev,next]=nav.querySelectorAll("button");
@@ -1205,14 +1457,18 @@ requestAnimationFrame(fitYAxis);
   }
   const owner=multiFilter("Contestants",[...new Set(rows.map(r=>r.owner))].sort());
   const sort=filter("Sort by",[["total","Season points"],["night","Last night"],["week","Last 7 days"],["delta","Above round average"]]);
-  const pos=multiFilter("Positions",[...new Set(rows.map(r=>r.pos))].sort());
-  const round=multiFilter("Draft rounds",Array.from({length:12},(_,i)=>i+1));
-  const state=filter("Availability",[["","All players"],["playing","Scheduled tonight"],["injured","Injury listed"]]);
-  const groups=Array.from({length:13},(_,i)=>rows.filter(r=>r.round===i));
-  for(const r of rows){
-    const peers=groups[r.round];r.avg=peers.reduce((s,p)=>s+p.total,0)/peers.length;
-    r.delta=r.total-r.avg;r.best=r.total===Math.max(...peers.map(p=>p.total));
-    r.rank=1+rows.filter(p=>p.total>r.total).length;
+  const pos=multiFilter("Positions",[...new Set([...rows.map(r=>r.pos),"C","L","R","D","G","—"])].sort());
+  const round=multiFilter("Draft rounds",[...Array.from({length:12},(_,i)=>i+1),"—"]);
+  const state=filter("Availability",[["","All players"],["playing","Scheduled tonight"],["injured","Injury listed"],["unknown","Availability unverified"]]);
+  function rankPlayers(source){
+    const ranked=source.filter(r=>!r.officialOnly);
+    const groups=Array.from({length:13},(_,i)=>ranked.filter(r=>r.round===i));
+    return source.map(row=>{
+      const peers=groups[row.round]??[];
+      const avg=peers.length?peers.reduce((sum,p)=>sum+p.total,0)/peers.length:null;
+      return {...row,avg,delta:avg==null||row.officialOnly?null:row.total-avg,best:!row.officialOnly&&peers.length>0&&row.total===Math.max(...peers.map(p=>p.total)),
+        rank:row.officialOnly?null:1+ranked.filter(p=>p.total>row.total).length};
+    });
   }
   const fmt=v=>v==null?"—":String(v);
   const sortLabel=()=>sort.selectedOptions[0].textContent;
@@ -1236,31 +1492,64 @@ requestAnimationFrame(fitYAxis);
     wrap.append(dot,make("span",name));return wrap;
   }
   function render(){
-    const roster=rows.filter(r=>owner.has(r.owner));
-    const filtered=roster.filter(r=>pos.has(r.pos)&&round.has(r.round)&&
-      (!state.value||(state.value==="playing"?r.tonight:!!r.injury)));
+    const matchesOwner=r=>owner.has(r.owner)&&visibility[r.owner];
+    const roster=rows.filter(matchesOwner);
+    const available=r=>!state.value||(r.current!==false &&
+      (state.value==="playing"?r.tonight:state.value==="injured"?!!r.injury:r.tonight==null));
+    const filtered=roster.filter(r=>pos.has(r.pos)&&round.has(r.round??"—")&&available(r));
     const k=sort.value;filtered.sort((a,b)=>(b[k]??-Infinity)-(a[k]??-Infinity)||b.total-a.total||a.name.localeCompare(b.name));
     const pages=Math.max(1,Math.ceil(filtered.length/size));page=Math.max(0,Math.min(page,pages-1));
-    const sum=key=>roster.reduce((s,r)=>s+(r[key]||0),0);
-    panel.querySelector(".pb-summary").textContent=owner.names()+" · "+sum("total")+" season pts · "+sum("night")+" last night · "+sum("week")+" last 7 days · "+roster.filter(r=>r.injury).length+" injury-listed · "+roster.filter(r=>r.tonight).length+" scheduled tonight";
+    const sum=(list,key)=>list.reduce((s,r)=>s+(r[key]||0),0);
+    const current=roster.filter(r=>r.current!==false);
+    const summary=panel.querySelector(".pb-summary");
+    const baseline=officialRows.filter(matchesOwner);
+    summary.replaceChildren(document.createTextNode(owner.names()));
+    for(const [field,label] of [["total","season pts"],["night","last night"],["week","last 7 days"]]){
+      const value=document.createElement("span");
+      value.textContent=" · "+sum(roster,field)+" "+label;
+      addDelta(value,sum(roster,field),sum(baseline,field));
+      summary.append(value);
+    }
+    summary.append(" · "+current.filter(r=>r.injury).length+" injury-listed · "+
+      current.filter(r=>r.tonight).length+" scheduled tonight");
+    if(comparison){
+      const unknown=current.filter(r=>r.tonight==null).length;
+      if(unknown)summary.append(" · "+unknown+" availability unverified");
+    }
     const head=make("tr");cell(head,"th","Pool\nrank","pb-rank-head");cell(head,"th","Player");cell(head,"th",sortLabel(),"pb-selected");
     for(const h of ["Season points","Last night","Last 7","Round","Round avg","Injury","Tonight"])cell(head,"th",h,"pb-extra");
     panel.querySelector("thead").replaceChildren(head);body.replaceChildren();
     for(const r of filtered.slice(page*size,(page+1)*size)){
-      const tr=make("tr");cell(tr,"td",r.rank);const name=cell(tr,"td");const button=make("button",r.name);
-      button.type="button";button.className="pb-player";button.setAttribute("aria-expanded",String(expanded===r.id));
-      button.onclick=()=>{expanded=expanded===r.id?null:r.id;render();panel.querySelector('[data-player="'+r.id+'"]')?.focus()};button.dataset.player=r.id;
+      const key=rowKey(r);
+      const official=officialByKey.get(key);
+      const previousOwner=officialByPlayer.get(r.id)?.owner;
+      const tr=make("tr");
+      addDelta(cell(tr,"td",fmt(r.rank)),r.rank,official?.rank??null,{lower:true});
+      const name=cell(tr,"td"),button=make("button",r.name);
+      button.type="button";button.className="pb-player";button.setAttribute("aria-expanded",String(expanded===key));
+      button.onclick=()=>{
+        expanded=expanded===key?null:key;
+        render();
+        Array.from(body.querySelectorAll(".pb-player")).find(button=>button.dataset.row===key)?.focus();
+      };
+      button.dataset.row=key;
       const metadata=make("div");metadata.className="pb-meta";
       metadata.append(ownerName(r.owner),make("span","·"));
       const logo=make("img");logo.className="pb-logo";logo.loading="lazy";
       logo.alt=r.team+" team logo";logo.title=r.team;
       if(/^[A-Z]{2,3}$/.test(r.team)){
-        logo.src="https://assets.nhle.com/logos/nhl/svg/"+r.team+"_light.svg";
+        logo.src="assets/teams/"+r.team+".png";
         logo.onerror=()=>logo.replaceWith(make("span",r.team));
         metadata.append(logo);
       }else metadata.append(make("span",r.team));
       metadata.append(make("small","· "+r.pos));name.append(button,metadata);
-      const selectedCell=cell(tr,"td",k==="delta"?r.delta.toFixed(1):fmt(r[k]),"pb-selected");
+      if(comparison&&!official){
+        const text=previousOwner?"Official · "+previousOwner:"Outside official rosters";
+        name.append(make("div",text));
+        name.lastElementChild.className="wi-actual";
+      }
+      if(r.current===false)name.append(make("small",r.officialOnly?"Official roster only":"Prior roster contribution"));
+      const selectedCell=cell(tr,"td",k==="delta"&&r.delta!=null?r.delta.toFixed(1):fmt(r[k]),"pb-selected");
       if(puckToggle.checked){
         const value=r[k];
         selectedCell.replaceChildren();
@@ -1275,10 +1564,43 @@ requestAnimationFrame(fitYAxis);
           if(Number(value)<0){const negative=make("small","Below average: "+value);selectedCell.append(negative);}
         }
       }else if(k==="total")showSeason(selectedCell,r);
+      const priorPoints=official?.total??0;
+      addDelta(selectedCell,r[k]??null,k==="total"?priorPoints:official?.[k]??null,{decimals:k==="delta"?1:0});
       const seasonCell=cell(tr,"td","","pb-extra pb-season-cell");showSeason(seasonCell,r);
-      for(const value of [fmt(r.night),fmt(r.week),r.round,r.avg.toFixed(1),r.injury||"Not listed",r.tonight?"Yes":"No"])cell(tr,"td",value,"pb-extra");
+      addDelta(seasonCell,r.total,priorPoints,{percent:true});
+      for(const metric of ["night","week","round","avg"]){
+        const value=r[metric]??null;
+        const target=cell(tr,"td",metric==="avg"&&value!=null?value.toFixed(1):fmt(value),"pb-extra");
+        if(metric!=="round")addDelta(target,value,official?.[metric]??null,{decimals:metric==="avg"?1:0});
+      }
+      const injury=r.tonight==null?"Unverified":r.injury||"Not listed";
+      const tonight=r.current===false?"—":r.tonight==null?"Unverified":r.tonight?"Yes":"No";
+      cell(tr,"td",injury,"pb-extra");
+      cell(tr,"td",tonight,"pb-extra");
       body.append(tr);
-      if(expanded===r.id){const detail=make("tr");detail.className="pb-detail";const td=cell(detail,"td","Season "+r.total+" · Last night "+fmt(r.night)+" · Last 7 days "+fmt(r.week)+" · Round "+r.round+" average "+r.avg.toFixed(1)+" · "+(r.best?"Round leader":r.delta<0?"Below round average":r.delta>0?"Above round average":"At round average")+" · Injury: "+(r.injury||"Not listed")+" · Scheduled tonight: "+(r.tonight?"Yes":"No"));td.colSpan=10;const history=make("div");history.append(make("strong","Absence history"));if(!r.absences?.length)history.append(make("div","No recorded absences"));else for(const a of r.absences)history.append(make("div",a.initialDate+(a.lastDate&&a.lastDate!==a.initialDate?" – "+a.lastDate:"")+" · "+a.games+" game"+(a.games===1?"":"s")+" · "+a.icon+" "+a.code));td.append(history);body.append(detail);}
+      if(expanded===key){
+        const detail=make("tr");
+        detail.className="pb-detail";
+        const td=cell(detail,"td","Season "+r.total+" · Last night "+fmt(r.night)+" · Last 7 days "+fmt(r.week));
+        td.colSpan=10;
+        addDelta(td,r.total,priorPoints,{unit:" season pts",percent:true});
+        if(r.delta!=null)td.append(" · Round "+r.round+" average "+r.avg.toFixed(1)+" · "+
+          (r.best?"Round leader":r.delta<0?"Below round average":r.delta>0?"Above round average":"At round average"));
+        td.append(" · Injury "+injury+" · Scheduled tonight "+tonight);
+        if(comparison){
+          const baseline=comparison.actual.playerTotals[comparison.idsByName.get(r.owner)][r.id];
+          const rate=make("div",r.goals+" G · "+r.assists+" A · "+r.games+" GP · "+
+            (r.pointsPerGame==null?"—":r.pointsPerGame.toFixed(2))+" pts/gm");
+          addDelta(rate,r.pointsPerGame,baseline?.games?baseline.points/baseline.games:null,{decimals:2,unit:" pts/gm"});
+          td.append(rate);
+        }
+        const history=make("div");
+        history.append(make("strong","Absence history"));
+        if(!r.absences?.length)history.append(make("div",r.tonight==null?"History unavailable":"No recorded absences"));
+        else for(const a of r.absences)history.append(make("div",a.initialDate+
+          (a.lastDate&&a.lastDate!==a.initialDate?" – "+a.lastDate:"")+" · "+a.games+" game"+(a.games===1?"":"s")+" · "+a.icon+" "+a.code));
+        td.append(history);body.append(detail);
+      }
     }
     if(!filtered.length){const tr=make("tr");cell(tr,"td","No players match these filters.").colSpan=10;body.append(tr);}
     nav.querySelector("span").textContent=filtered.length+" players · "+(page+1)+" / "+pages;
@@ -1286,6 +1608,11 @@ requestAnimationFrame(fitYAxis);
   }
   function reset(){page=0;expanded=null;render();}
   prev.onclick=()=>{page--;render()};next.onclick=()=>{page++;render()};
+  document.addEventListener("pool-scenario",()=>{
+    rows=comparison?rankPlayers(view.playerBoard.rows):officialRows;
+    reset();
+  });
+  document.addEventListener("pool-visibility",reset);
   render();
 })();
 
@@ -1293,13 +1620,12 @@ requestAnimationFrame(fitYAxis);
 (() => {
   const panel=document.getElementById("nightly-scores");
   if(!panel || !POOL.playerBoard)return;
-  const data=POOL.playerBoard;
   const grid=panel.querySelector("#ns-grid");
   const el=(tag,txt)=>{const n=document.createElement(tag);if(txt!==undefined)n.textContent=txt;return n;};
   panel.querySelector("#ns-date").textContent="";
-  function render(){
+  function scoredGroups(rows){
     const owners=new Map();
-    for(const p of data.rows){
+    for(const p of rows){
       // A zero in a boxscore is an appearance; null signifies no appearance.
       if(!(p.playedLastNight===true || (p.playedLastNight==null && p.night!=null)))continue;
       if(typeof visibility!=="undefined" && visibility[p.owner]===false)continue;
@@ -1309,8 +1635,17 @@ requestAnimationFrame(fitYAxis);
       group.points+=pts;
       (pts>0?group.scored:group.quiet).push({...p,night:pts});
     }
-    const groups=[...owners.values()].sort((a,b)=>b.points-a.points||a.name.localeCompare(b.name));
-    const top=groups.length?groups[0].points:null;
+    return [...owners.values()].sort((a,b)=>b.points-a.points||a.name.localeCompare(b.name));
+  }
+  function render(){
+    const groups=scoredGroups(view.playerBoard.rows);
+    const actualGroups=comparison?scoredGroups(POOL.playerBoard.rows):[];
+    const actual=new Map(actualGroups.map(group=>[group.name,group]));
+    const top=groups[0]?.points;
+    const included=new Set(groups.map(group=>group.name));
+    for(const group of actualGroups){
+      if(!included.has(group.name))groups.push({name:group.name,points:0,scored:[],quiet:[],absent:true});
+    }
     grid.replaceChildren();
     if(!groups.length){grid.append(el("p","No rostered players appeared in NHL games on this date."));return;}
     for(const g of groups){
@@ -1321,9 +1656,15 @@ requestAnimationFrame(fitYAxis);
       owner.append(dot,el("span",g.name));title.append(owner);
       if(g.points===top){const winner=el("span","★ Top contestant"+(groups.filter(x=>x.points===top).length>1?" (tied)":""));winner.className="ns-winner";title.append(winner);}
       const score=el("span",g.points+" pt"+(g.points===1?"":"s"));score.className="ns-points";
+      const official=actual.get(g.name);
+      addDelta(score,g.points,official?.points??0,{unit:" pts",percent:true});
+      if(g.absent)addOfficial(title,"appearances only");
       head.append(title,score);card.append(head);
       const columns=el("div");columns.className="ns-columns";
-      for(const [label,players,scoring] of [["On the scoresheet",g.scored,true],["Played · no points",g.quiet,false]]){
+      for(const [label,players,scoring,officialPlayers] of [
+        ["On the scoresheet",g.scored,true,official?.scored??[]],
+        ["Played · no points",g.quiet,false,official?.quiet??[]],
+      ]){
         const col=el("div");col.className="ns-col";col.append(el("h3",label));
         if(!players.length){const empty=el("div","None");empty.className="ns-empty";col.append(empty);}
         else {
@@ -1339,12 +1680,24 @@ requestAnimationFrame(fitYAxis);
           }
           col.append(list);
         }
+        if(comparison){
+          const old=new Map(officialPlayers.map(player=>[player.id,player.night]));
+          const removed=officialPlayers.filter(player=>!players.some(current=>current.id===player.id));
+          const changed=players.filter(player=>!old.has(player.id)||old.get(player.id)!==player.night);
+          if(removed.length||changed.length){
+            const baseline=el("p");
+            const entries=officialPlayers.map(player=>player.name+(scoring?" "+player.night:""));
+            addOfficial(baseline,entries.join(", ")||"none");
+            col.append(baseline);
+          }
+        }
         columns.append(col);
       }
       card.append(columns);grid.append(card);
     }
   }
   document.addEventListener("pool-visibility",render);
+  document.addEventListener("pool-scenario",render);
   render();
 })();
 </script>

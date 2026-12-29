@@ -1,0 +1,39 @@
+/** Validate a protected dashboard build without publishing or printing its contents. */
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { scoreSeason } from "./scoring.mjs";
+import { makeComparison, verifyDashboardBaseline } from "./what_if.mjs";
+
+try {
+  const folder = process.argv[2];
+  const html = readFileSync(join(folder, "index.html"), "utf8");
+  const pool = JSON.parse(html.match(/^const POOL = (.+);$/m)[1]);
+  const payload = JSON.parse(readFileSync(join(folder, "what-if", "scoring.json"), "utf8"));
+  assert.ok(pool.whatIf && !pool.demo && !pool.rosterState && !pool.leagueScoring);
+  assert.ok(payload.scoring.days.every(day => !Object.hasOwn(day, "profiles")));
+  assert.match(readFileSync(join(folder, "_headers"), "utf8"), /Cache-Control: private, no-store/);
+
+  const actual = scoreSeason(payload.scoring, payload.rosters);
+  verifyDashboardBaseline(pool, payload, actual);
+  const contestants = actual.officialRosters;
+  const owned = new Set(contestants.flatMap(({ slots }) => slots.map(slot => slot.playerId)));
+  const incoming = Object.keys(payload.catalogue).map(Number).find(id => !owned.has(id));
+  assert.ok(incoming, "No free player in the validated catalogue");
+  const hypothetical = makeComparison(pool, payload, [{
+    // A cutoff-date change exercises the private build while preserving all
+    // earlier dates and avoiding assumptions about official future versions.
+    date: pool.end, contestantId: contestants[0].id,
+    removePlayerId: contestants[0].slots[0].playerId, addPlayerId: incoming,
+  }], actual);
+  const board = hypothetical.pool.playerBoard.rows;
+  for (const contestant of hypothetical.pool.contestants) {
+    const rows = board.filter(row => row.owner === contestant.name);
+    assert.equal(rows.reduce((sum, row) => sum + row.total, 0), contestant.actualPoints);
+    assert.equal(rows.filter(row => row.current).length, 12);
+  }
+  console.log(`Protected What If build verified for ${actual.days.length} dates and ${contestants.length} rosters.`);
+} catch (error) {
+  console.error(`Protected What If validation failed (${error.name}).`);
+  process.exitCode = 1;
+}

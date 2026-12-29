@@ -179,7 +179,14 @@ jobs:
         if: steps.gate.outputs.run == 'true'
         env:
           CONTESTANT_NAMES: ${{ secrets.CONTESTANT_NAMES }}
-        run: python3 render_chart.py --live --data "$RUNNER_TEMP/scores.json" --output "$RUNNER_TEMP/private-site"
+          WHAT_IF_ENABLED: ${{ vars.WHAT_IF_ENABLED || 'false' }}
+          FOUNDATION_ENABLED: ${{ vars.FOUNDATION_ENABLED || 'true' }}
+        run: |
+          args=()
+          if [[ "$WHAT_IF_ENABLED" == 'true' && "$FOUNDATION_ENABLED" == 'true' ]]; then
+            args+=(--what-if)
+          fi
+          python3 render_chart.py --live "${args[@]}" --data "$RUNNER_TEMP/scores.json" --output "$RUNNER_TEMP/private-site"
       - name: Deploy to the existing protected Cloudflare project
         if: steps.gate.outputs.run == 'true'
         env:

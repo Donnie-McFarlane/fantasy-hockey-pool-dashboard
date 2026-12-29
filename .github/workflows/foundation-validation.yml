@@ -7,7 +7,9 @@ on:
       - 'scripts/**'
       - 'data/demo.json'
       - 'chart_template.html'
+      - 'tests/**'
       - '.github/workflows/foundation-validation.yml'
+      - '.github/workflows/live.yml'
   pull_request:
     paths:
       - '.github/workflows/live.yml'
@@ -15,6 +17,7 @@ on:
       - 'scripts/**'
       - 'data/demo.json'
       - 'chart_template.html'
+      - 'tests/**'
       - '.github/workflows/foundation-validation.yml'
   workflow_dispatch:
     inputs:
@@ -22,11 +25,15 @@ on:
         description: Compare against the encrypted live checkpoint in a read-only run
         type: boolean
         default: false
+      protected_what_if:
+        description: Render and validate What If from the encrypted scoring checkpoint without publishing
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   fixtures:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -38,9 +45,18 @@ jobs:
       - name: Run scoring and newsletter regressions
         run: |
           python3 -m unittest discover -s tests
-          node --test tests/test_scoring.mjs
+          node --test tests/test_*.mjs
       - name: Render the public fixture dashboard
         run: python3 render_chart.py --output "$RUNNER_TEMP/demo"
+      - name: Verify encrypted roster batch staging
+        run: PYTHONPATH=.:tests python3 -c 'from test_what_if_build import verify_encrypted_staging; verify_encrypted_staging()'
+      - name: Run desktop and mobile What If regression flows
+        run: |
+          python3 -m venv "$RUNNER_TEMP/browser-venv"
+          browser_python="$RUNNER_TEMP/browser-venv/bin/python"
+          "$browser_python" -m pip install --disable-pip-version-check playwright==1.57.0
+          "$browser_python" -m playwright install --with-deps --only-shell chromium
+          "$browser_python" tests/browser_what_if.py
   live-parity:
     if: >-
       github.ref == 'refs/heads/main' &&
@@ -72,3 +88,36 @@ jobs:
       - name: Delete temporary checkpoint copies
         if: always()
         run: rm -f "$RUNNER_TEMP/foundation-scores.json" "$RUNNER_TEMP/foundation-scores.json.gpg"
+  protected-what-if:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'workflow_dispatch' && inputs.protected_what_if) ||
+      (github.event_name == 'push' && contains(github.event.head_commit.message, '[validate-what-if]')))
+    needs: fixtures
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: live
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate the private What If build without uploading it
+        env:
+          LIVE_STATE_KEY: ${{ secrets.LIVE_STATE_KEY }}
+          CONTESTANT_NAMES: ${{ secrets.CONTESTANT_NAMES }}
+        run: |
+          set -e
+          umask 077
+          test -n "$LIVE_STATE_KEY"
+          git fetch origin refs/heads/live-state:refs/remotes/origin/live-state
+          git show origin/live-state:scores.json.gpg > "$RUNNER_TEMP/what-if-scores.json.gpg"
+          gpg --batch --pinentry-mode loopback --passphrase-fd 0 --decrypt \
+            --output "$RUNNER_TEMP/what-if-scores.json" "$RUNNER_TEMP/what-if-scores.json.gpg" <<< "$LIVE_STATE_KEY"
+          python3 render_chart.py --live --what-if --data "$RUNNER_TEMP/what-if-scores.json" --output "$RUNNER_TEMP/what-if-preview"
+          node scripts/check_what_if_build.mjs "$RUNNER_TEMP/what-if-preview"
+      - name: Delete private scoring input and output
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/what-if-scores.json" "$RUNNER_TEMP/what-if-scores.json.gpg" "$RUNNER_TEMP/what-if-preview"

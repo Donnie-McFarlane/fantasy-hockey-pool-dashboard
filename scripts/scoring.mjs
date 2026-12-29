@@ -62,9 +62,9 @@ function applyBatch(draft, changes) {
     rosters.get(contestantId)[index] = { playerId: addPlayerId, slot, draftRound: null };
   }
 
-  const playerIds = [...rosters.values()].flatMap(slots => slots.map(({ playerId }) => playerId));
-  check(new Set(playerIds).size === playerIds.length, "An NHL player belongs to multiple roster slots");
-  return [...rosters].map(([id, slots]) => ({ id, slots }));
+  const next = [...rosters].map(([id, slots]) => ({ id, slots }));
+  compareRosters(next);
+  return next;
 }
 
 export function rosterTimeline(state, start, through, rosterSize = 12) {
@@ -100,10 +100,51 @@ function ranks(points) {
     [id, 1 + totals.filter(other => other > total).length]));
 }
 
-export function scoreSeason(scoring, rosterState, rosterSize = 12) {
+function compareRosters(rosters) {
+  const players = rosters.flatMap(({ slots }) => slots.map(({ playerId }) => playerId));
+  check(new Set(players).size === players.length, "An NHL player belongs to multiple roster slots");
+}
+
+/** Apply hypothetical batches while retaining later official changes to the affected slots. */
+export function scenarioTimeline(state, start, through, batches, rosterSize = 12) {
+  const official = rosterTimeline(state, start, through, rosterSize);
+  const changesByDate = new Map();
+  for (const { date, changes } of batches) {
+    check(isDate(date) && date >= start && date <= through, "Choose a date within the available season");
+    check(!changesByDate.has(date), "Group substitutions on the same date into a single batch");
+    check(Array.isArray(changes) && changes.length, "Add at least one substitution per date");
+    changesByDate.set(date, changes);
+  }
+  const officialByDate = new Map(official.map(({ date, rosters }) => [date, rosters]));
+  const dates = [...new Set([...officialByDate.keys(), ...changesByDate.keys()])].sort();
+  let officialRosters = official[0].rosters;
+  let rosters = officialRosters;
+  return dates.map(date => {
+    const nextOfficial = officialByDate.get(date);
+    if (nextOfficial && nextOfficial !== officialRosters) {
+      rosters = rosters.map(({ id, slots }, index) => ({ id, slots: slots.map((slot, slotIndex) => {
+        const oldOfficial = officialRosters[index].slots[slotIndex];
+        const newOfficial = nextOfficial[index].slots[slotIndex];
+        return oldOfficial.playerId === newOfficial.playerId ? slot : newOfficial;
+      }) }));
+      officialRosters = nextOfficial;
+    }
+    try {
+      if (changesByDate.has(date)) rosters = applyBatch(rosters, changesByDate.get(date));
+      else compareRosters(rosters);
+    } catch (error) {
+      throw new Error(`${date}: ${error.message}`);
+    }
+    return { date, rosters };
+  });
+}
+
+export function scoreSeason(scoring, rosterState, rosterSize = 12, scenario = []) {
   check(scoring?.schemaVersion === SCORING_SCHEMA, "Unsupported NHL scoring schema");
   const { start, through, days } = scoring;
-  const timeline = rosterTimeline(rosterState, start, through, rosterSize);
+  const timeline = scenario.length
+    ? scenarioTimeline(rosterState, start, through, scenario, rosterSize)
+    : rosterTimeline(rosterState, start, through, rosterSize);
   const cumulative = byContestant(rosterState.originalDraft);
   const playerTotals = Object.fromEntries(rosterState.originalDraft.map(({ id }) => [id, {}]));
   const gameIds = new Set();

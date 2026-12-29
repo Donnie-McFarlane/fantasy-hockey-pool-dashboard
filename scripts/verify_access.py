@@ -58,25 +58,30 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-opener = urllib.request.build_opener(NoRedirect)
-for attempt in range(18):
-    try:
-        req = urllib.request.Request(HOST, headers={"User-Agent": "Mozilla/5.0 (compatible; DonniesPoolAccessCheck/1.0; +https://github.com/Donnie-McFarlane/fantasy-hockey-pool-dashboard)", "Accept": "text/html,application/xhtml+xml"})
-        response = opener.open(req, timeout=12)
-    except urllib.error.HTTPError as exc:
-        response = exc
-    except urllib.error.URLError:
+def verify_challenge(path):
+    opener = urllib.request.build_opener(NoRedirect)
+    for attempt in range(18):
+        try:
+            request = urllib.request.Request(urllib.parse.urljoin(HOST, path), headers={
+                "User-Agent": "Mozilla/5.0 (compatible; DonniesPoolAccessCheck/1.0)", "Accept": "*/*",
+            })
+            response = opener.open(request, timeout=12)
+        except urllib.error.HTTPError as error:
+            response = error
+        except urllib.error.URLError:
+            time.sleep(5)
+            continue
+        with response:
+            redirect_host = urllib.parse.urlparse(response.headers.get("Location", "")).hostname or ""
+            print(f"Unauthenticated Access check for {path}: HTTP {response.status}", flush=True)
+            if response.status == 403 and attempt >= 2:
+                sys.exit("Repeated HTTP 403. Login flow not verified; deployment cannot proceed.")
+            if response.status in (301, 302, 303, 307, 308) and redirect_host.endswith(".cloudflareaccess.com"):
+                print(f"Cloudflare Access intercepts unauthenticated requests for {path}.")
+                return
         time.sleep(5)
-        continue
-    loc = response.headers.get("Location", "")
-    print(f"Unauthenticated Access check: HTTP {response.status}; redirect host: {urllib.parse.urlparse(loc).hostname}; server: {response.headers.get('Server')}; content-type: {response.headers.get('Content-Type')}", flush=True)
-    if response.status == 403:
-        if attempt >= 2:
-            sys.exit("Repeated HTTP 403. Login flow not verified; dashboard remains unpublished.")
-    if response.status in (301, 302, 303, 307, 308) and ".cloudflareaccess.com" in loc:
-        print("Cloudflare Access intercepts unauthenticated requests. Safe to deploy.")
-        break
-    time.sleep(5)
-else:
-    sys.exit("No proven Access login barrier. Dashboard deployment blocked.")
+    sys.exit("No proven Cloudflare Access login barrier. Deployment cannot proceed.")
 
+
+verify_challenge("/")
+verify_challenge("/what-if/scoring.json")
