@@ -39,6 +39,7 @@ def verify_scenario(browser, base, width):
     page.on("request", lambda request: requests.append(request.url))
     page.goto(base + "/protected/")
     expect(page.locator("#standings tr")).to_have_count(11)
+    expect(page.locator("#periodLabel")).to_contain_text("3 days")
     assert not page.locator("#what-if details").evaluate("(el) => el.open")
     assert not any("scoring.json" in url for url in requests)
     page.get_by_role("button", name="Open section menu").click()
