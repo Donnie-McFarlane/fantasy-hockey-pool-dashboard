@@ -35,8 +35,23 @@ function summarizePlayerLines(days) {
   return byOwner;
 }
 
+// All three protected views share a single read-only request per page.
+let scoringRequest;
+export function loadScoringPayload(pool) {
+  return scoringRequest ??= fetch(new URL("./scoring.json", import.meta.url), { cache: "no-store" })
+    .then(response => {
+      if (!response.ok) throw new Error("The protected scoring data could not be loaded.");
+      return response.json();
+    }).then(payload => {
+      if (payload.scoring.start !== pool.start || payload.scoring.through !== pool.end) {
+        throw new Error("The protected scoring snapshot does not match this dashboard.");
+      }
+      return payload;
+    }).catch(error => { scoringRequest = undefined; throw error; });
+}
+
 const seasonFacts = new WeakMap();
-function nhlSeasonStats(scoring, weekStart) {
+export function nhlSeasonStats(scoring, weekStart) {
   const cached = seasonFacts.get(scoring);
   if (cached?.weekStart === weekStart) return cached.players;
   const players = new Map();
@@ -58,6 +73,28 @@ function nhlSeasonStats(scoring, weekStart) {
   }
   seasonFacts.set(scoring, { weekStart, players });
   return players;
+}
+
+const noAppearances = Object.freeze({ goals: 0, assists: 0, games: 0, points: 0, night: null, week: null });
+
+/** One NHL identity per catalogue entry, ranked by full-season NHL points. */
+export function incomingPlayerChoices(payload, weekStart) {
+  const stats = nhlSeasonStats(payload.scoring, weekStart);
+  return Object.entries(payload.catalogue).map(([id, profile]) => ({
+    id: Number(id), profile, nhl: stats.get(Number(id)) ?? noAppearances,
+  })).sort((a, b) => b.nhl.points - a.nhl.points ||
+    a.profile.name.localeCompare(b.profile.name, "en-CA") || a.id - b.id);
+}
+
+/** All known NHL players outside the displayed end-of-season roster snapshot. */
+export function undraftedPlayerRows(payload, playerBoard) {
+  const owned = new Set(playerBoard.rows.filter(row => row.current !== false && !row.officialOnly).map(row => row.id));
+  return incomingPlayerChoices(payload, playerBoard.start).filter(({ id }) => !owned.has(id)).map(({ id, profile, nhl }) => ({
+    id, name: profile.name, owner: null, team: profile.currentTeam ?? profile.lastBoxscoreTeam ?? "",
+    pos: profile.position || "—", round: null, current: true, nhl,
+    total: nhl.points, night: nhl.night, week: nhl.week,
+    tonight: profile.tonight ?? null, injury: profile.injury ?? null,
+  }));
 }
 
 export function makeComparison(pool, payload, rows, actual = scoreSeason(payload.scoring, payload.rosters)) {
@@ -84,7 +121,6 @@ function projectComparison(pool, payload, actual, hypothetical) {
   const ranks = hypothetical.days.map(day => named(day.rank));
   const schedule = pool.playerBoard;
   const nhl = nhlSeasonStats(payload.scoring, schedule.start);
-  const noAppearances = { goals: 0, assists: 0, games: 0, points: 0, night: null, week: null };
   const officialRows = new Map(schedule.rows.map(row => [row.id, row]));
   for (const row of schedule.rows.filter(row => row.current !== false)) officialRows.set(row.id,row);
   const week = summarizePlayerLines(hypothetical.days.filter(day => day.date >= schedule.start));

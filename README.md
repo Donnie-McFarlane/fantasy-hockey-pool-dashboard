@@ -21,7 +21,7 @@ The public demo shows a real pool snapshot (with aliases applied, for ego protec
 
 - **Interactive scoring trends.** Switch between cumulative points and points per day. Compare contestants against a 4.5-points-per-day benchmark, zoom in on a streak, or use the calendar to compare any stretch of the season.
 - **Points and position changes over the same dates.** See who scored the most in your chosen window and who actually gained ground in the standings.
-- **Player leaderboard and draft comparisons.** Sort by season points, last night, the last seven days, or how far a player is above their draft-round average. Filter by contestant, position, draft round, or availability. Expand a player for the scoring breakdown.
+- **Player leaderboard and draft comparisons.** Sort by season points, last night, the last seven days, or how far a player is above their draft-round average. Filter by contestant, position, draft round, or availability. Expand a player for the scoring breakdown. On the protected dashboard, switch Player group to Undrafted players to browse NHL statistics for players outside the displayed pool rosters.
 - **Daily refresh for the active pool.** The 4:07 a.m. Toronto ChatGPT task requests a refresh if one is needed. The 5:07 a.m. stage retries when eligible, and GitHub's scheduled runs provide backups. GitHub Actions imports completed NHL scoring and publishes the dashboard. The 9:07 a.m. stage verifies and reports the result, and the 12:07 p.m. stage independently verifies required work when the morning report is missing, incomplete or unresolved. Automatic refreshes skip before 3 a.m. Toronto time or after a verified publication for the day.
 
 ## Your hockey pool, straight to your inbox

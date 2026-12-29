@@ -44,7 +44,10 @@
   .wi-row input::placeholder { color:#62758b; opacity:1; }
   .wi-row select:disabled { color:#65748b; background:#f1f5fa; opacity:1; }
   #what-if summary:focus-visible,.wi-fields :is(input,select):focus-visible,#wiSummary:focus-visible { outline:3px solid #68addf; outline-offset:2px; }
-  .wi-row-footer { display:flex; align-items:center; gap:8px; margin-top:8px; }
+  .wi-row-footer { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-top:8px; }
+  .wi-row label.wi-undrafted { display:flex; align-items:center; gap:7px; min-height:44px; cursor:pointer; }
+  .wi-row .wi-undrafted input[type="checkbox"] { width:18px; height:18px; min-height:0; padding:0; accent-color:var(--accent); }
+  .wi-undrafted input:focus-visible { outline:3px solid #68addf; outline-offset:2px; }
   .wi-help { color:#536b82; font-size:12px; line-height:1.4; }
   .wi-remove { margin-inline-start:auto; }
   .wi-help:empty,.wi-error:empty,.wi-status:empty { display:none; }
@@ -1439,10 +1442,8 @@ if(POOL.whatIf&&POOL.officialRosterChanged){
     rosterStatus.textContent="Loading original draft scoring…";
     try{
       if(!originalData){
-        const {makeOriginalComparison}=await import("./what-if/what_if.mjs");
-        const response=await fetch("./what-if/scoring.json",{cache:"no-store"});
-        if(!response.ok)throw new Error("Scoring data unavailable");
-        originalData=makeOriginalComparison(POOL,await response.json());
+        const {makeOriginalComparison,loadScoringPayload}=await import("./what-if/what_if.mjs");
+        originalData=makeOriginalComparison(POOL,await loadScoringPayload(POOL));
       }
       setRosterMode(mode);
       showRosterProjection(originalData,{compare:mode==="compare",label:"Original draft"});
@@ -1533,6 +1534,7 @@ if(POOL.whatIf){
   const panel = document.getElementById("player-board");
   const officialRows=rankPlayers(POOL.playerBoard.rows),size=20;
   let rows=officialRows;
+  let leaguePayload, leagueModule, leagueLoading=false, leagueError=false;
   const rowKey=r=>JSON.stringify([r.owner,r.id]);
   const officialByKey=new Map(officialRows.map(r=>[rowKey(r),r]));
   const officialByPlayer=new Map(officialRows.filter(r=>r.current!==false).map(r=>[r.id,r]));
@@ -1562,8 +1564,18 @@ if(POOL.whatIf){
     }
     function update(){summary.textContent=label+": "+(selected.size?selected.size+" selected":"All");reset();}
     root.append(menu);tools.append(root);
-    return {has:value=>!selected.size||selected.has(String(value)),names:()=>selected.size?[...selected].join(", "):"All contestants"};
+    return {root,has:value=>!selected.size||selected.has(String(value)),names:()=>selected.size?[...selected].join(", "):"All contestants"};
   }
+  const group=POOL.whatIf?filter("Player group",[["pool","Pool players"],["undrafted","Undrafted players"]]):null;
+  if(group)group.addEventListener("change",async()=>{
+    if(group.value!=="undrafted"||leaguePayload||leagueLoading)return;
+    leagueLoading=true;leagueError=false;reset();
+    try{
+      leagueModule=await import("./what-if/what_if.mjs");
+      leaguePayload=await leagueModule.loadScoringPayload(POOL);
+    }catch{leagueError=true;}
+    finally{leagueLoading=false;reset();}
+  });
   const owner=multiFilter("Contestants",[...new Set(rows.map(r=>r.owner))].sort());
   const sort=filter("Sort by",[["total","Season points"],["night","Last night"],["week","Last 7 days"],["delta","Above round average"]]);
   const pos=multiFilter("Positions",[...new Set([...rows.map(r=>r.pos),"C","L","R","D","G","—"])].sort());
@@ -1601,41 +1613,47 @@ if(POOL.whatIf){
     wrap.append(dot,make("span",name));return wrap;
   }
   function render(){
+    const undrafted=group?.value==="undrafted";
+    const delta=undrafted?()=>{}:addDelta;
+    owner.root.hidden=round.root.hidden=undrafted;
+    const roundSort=Array.from(sort.options).find(option=>option.value==="delta");
+    roundSort.disabled=undrafted;
+    if(undrafted&&sort.value==="delta")sort.value="total";
     const matchesOwner=r=>owner.has(r.owner)&&visibility[r.owner];
-    const roster=rows.filter(matchesOwner);
+    const roster=undrafted?(leaguePayload?rankPlayers(leagueModule.undraftedPlayerRows(leaguePayload,view.playerBoard)):[]):rows.filter(matchesOwner);
     const available=r=>!state.value||(r.current!==false &&
       (state.value==="playing"?r.tonight:state.value==="injured"?!!r.injury:r.tonight==null));
-    const filtered=roster.filter(r=>pos.has(r.pos)&&round.has(r.round??"—")&&available(r));
+    const filtered=roster.filter(r=>pos.has(r.pos)&&(undrafted||round.has(r.round??"—"))&&available(r));
     const k=sort.value;filtered.sort((a,b)=>(b[k]??-Infinity)-(a[k]??-Infinity)||b.total-a.total||a.name.localeCompare(b.name));
     const pages=Math.max(1,Math.ceil(filtered.length/size));page=Math.max(0,Math.min(page,pages-1));
     const sum=(list,key)=>list.reduce((s,r)=>s+(r[key]||0),0);
     const current=roster.filter(r=>r.current!==false);
     const summary=panel.querySelector(".pb-summary");
-    const baseline=officialRows.filter(matchesOwner);
-    summary.replaceChildren(document.createTextNode(owner.names()));
+    const baseline=undrafted?[]:officialRows.filter(matchesOwner);
+    summary.replaceChildren(document.createTextNode(undrafted?"Undrafted players":owner.names()));
     for(const [field,label] of [["total","season pts"],["night","last night"],["week","last 7 days"]]){
       const value=document.createElement("span");
-      value.textContent=" · "+sum(roster,field)+" "+label;
-      addDelta(value,sum(roster,field),sum(baseline,field));
+      value.textContent=" · "+sum(roster,field)+" "+(undrafted&&field==="total"?"NHL season pts":label);
+      delta(value,sum(roster,field),sum(baseline,field));
       summary.append(value);
     }
     summary.append(" · "+current.filter(r=>r.injury).length+" injury-listed · "+
       current.filter(r=>r.tonight).length+" scheduled tonight");
-    if(comparison){
+    if(comparison||undrafted){
       const unknown=current.filter(r=>r.tonight==null).length;
       if(unknown)summary.append(" · "+unknown+" availability unverified");
     }
-    const head=make("tr");cell(head,"th","Pool\nrank","pb-rank-head");cell(head,"th","Player");cell(head,"th",sortLabel(),"pb-selected");
+    const head=make("tr");cell(head,"th",undrafted?"Rank":"Pool\nrank","pb-rank-head");cell(head,"th","Player");cell(head,"th",sortLabel(),"pb-selected");
     for(const h of ["Season points","Last night","Last 7","Round","Round avg","Injury","Tonight"])cell(head,"th",h,"pb-extra");
     panel.querySelector("thead").replaceChildren(head);body.replaceChildren();
     for(const r of filtered.slice(page*size,(page+1)*size)){
       const key=rowKey(r);
-      const official=officialByKey.get(key);
+      const official=undrafted?undefined:officialByKey.get(key);
       const previousOwner=officialByPlayer.get(r.id)?.owner;
       const displayed=r.officialOnly&&official?official:r;
       const tr=make("tr");
       const rankCell=cell(tr,"td",fmt(displayed.rank));
-      if(official&&!r.officialOnly)addDelta(rankCell,r.rank,official.rank,{unit:" rank",lower:true,rank:true});
+      if(official&&!r.officialOnly)delta(rankCell,r.rank,official.rank,{unit:" rank",lower:true,rank:true});
       const name=cell(tr,"td"),button=make("button",r.name);
       button.type="button";button.className="pb-player";button.setAttribute("aria-expanded",String(expanded===key));
       button.onclick=()=>{
@@ -1645,7 +1663,7 @@ if(POOL.whatIf){
       };
       button.dataset.row=key;
       const metadata=make("div");metadata.className="pb-meta";
-      metadata.append(ownerName(r.owner),make("span","·"));
+      if(!undrafted)metadata.append(ownerName(r.owner),make("span","·"));
       const logo=make("img");logo.className="pb-logo";logo.loading="lazy";
       logo.alt=r.team+" team logo";logo.title=r.team;
       if(/^[A-Z]{2,3}$/.test(r.team)){
@@ -1654,7 +1672,7 @@ if(POOL.whatIf){
         metadata.append(logo);
       }else metadata.append(make("span",r.team));
       metadata.append(make("small","· "+r.pos));name.append(button,metadata);
-      if(comparison&&!official){
+      if(!undrafted&&comparison&&!official){
         const text=previousOwner?"Official · "+previousOwner:"Outside official rosters";
         name.append(make("div",text));
         name.lastElementChild.className="wi-actual";
@@ -1681,13 +1699,13 @@ if(POOL.whatIf){
       }else if(k==="total")showSeason(selectedCell,displayed);
       const priorPoints=official?.total??0;
       const scoringValue=metric=>r.officialOnly&&["night","week"].includes(metric)&&official?.[metric]!=null?0:r[metric]??null;
-      if(!r.officialOnly||k!=="delta")addDelta(selectedCell,scoringValue(k),k==="total"?priorPoints:official?.[k]??null,{decimals:k==="delta"?1:0});
+      if(!r.officialOnly||k!=="delta")delta(selectedCell,scoringValue(k),k==="total"?priorPoints:official?.[k]??null,{decimals:k==="delta"?1:0});
       const seasonCell=cell(tr,"td","","pb-extra pb-season-cell");showSeason(seasonCell,displayed);
-      addDelta(seasonCell,r.total,priorPoints,{percent:true});
+      delta(seasonCell,r.total,priorPoints,{percent:true});
       for(const metric of ["night","week","round","avg"]){
         const value=displayed[metric]??null;
         const target=cell(tr,"td",metric==="avg"&&value!=null?value.toFixed(1):fmt(value),"pb-extra");
-        if(metric!=="round"&&!(r.officialOnly&&metric==="avg"))addDelta(target,scoringValue(metric),official?.[metric]??null,{decimals:metric==="avg"?1:0});
+        if(metric!=="round"&&!(r.officialOnly&&metric==="avg"))delta(target,scoringValue(metric),official?.[metric]??null,{decimals:metric==="avg"?1:0});
       }
       const injury=r.injury==null?"Unverified":r.injury||"Not listed";
       const tonight=r.current===false&&!r.nhl?"—":r.tonight==null?"Unverified":r.tonight?"Yes":"No";
@@ -1704,18 +1722,20 @@ if(POOL.whatIf){
             (stats.games?" · "+(stats.points/stats.games).toFixed(2)+" pts/gm":"");
           td.append(make("div","NHL season · "+statsText(r.nhl)),
             make("div","NHL last night "+fmt(r.nhl.night)+" · Last 7 days "+fmt(r.nhl.week)));
-          const credited={points:r.total,goals:r.goals,assists:r.assists,games:r.games};
-          const credit=make("div",projectionLabel+" pool credit · "+(r.officialOnly?"0 pts":statsText(credited)));
-          if(comparison){
-            const baseline=comparison.actual.playerTotals[comparison.idsByName.get(r.owner)][r.id];
-            addDelta(credit,r.total,priorPoints,{unit:" pts",percent:true});
-            if(!baseline || ["points","goals","assists","games"].some(field=>baseline[field]!==credited[field])){
-              td.append(credit);
-              const previous=make("div","Official pool credit · "+(baseline?statsText(baseline):"0 pts"));
-              previous.className="wi-actual";
-              td.append(previous);
+          if(!undrafted){
+            const credited={points:r.total,goals:r.goals,assists:r.assists,games:r.games};
+            const credit=make("div",projectionLabel+" pool credit · "+(r.officialOnly?"0 pts":statsText(credited)));
+            if(comparison){
+              const baseline=comparison.actual.playerTotals[comparison.idsByName.get(r.owner)][r.id];
+              delta(credit,r.total,priorPoints,{unit:" pts",percent:true});
+              if(!baseline || ["points","goals","assists","games"].some(field=>baseline[field]!==credited[field])){
+                td.append(credit);
+                const previous=make("div","Official pool credit · "+(baseline?statsText(baseline):"0 pts"));
+                previous.className="wi-actual";
+                td.append(previous);
+              }else td.append(credit);
             }else td.append(credit);
-          }else td.append(credit);
+          }
         }else{
           td.append(make("div","Season "+r.total+" · Last night "+fmt(r.night)+" · Last 7 days "+fmt(r.week)));
         }
@@ -1727,10 +1747,12 @@ if(POOL.whatIf){
         if(!r.absences?.length)history.append(make("div",Array.isArray(r.absences)?"No recorded absences":"No verified history available"));
         else for(const a of r.absences)history.append(make("div",a.initialDate+
           (a.lastDate&&a.lastDate!==a.initialDate?" – "+a.lastDate:"")+" · "+a.games+" game"+(a.games===1?"":"s")+" · "+a.icon+" "+a.code));
-        td.append(history);body.append(detail);
+        if(!undrafted)td.append(history);body.append(detail);
       }
     }
-    if(!filtered.length){const tr=make("tr");cell(tr,"td","No players match these filters.").colSpan=10;body.append(tr);}
+    if(!filtered.length){const tr=make("tr");cell(tr,"td",undrafted&&!leaguePayload
+      ?(leagueError?"Undrafted players unavailable. Choose Pool players, then Undrafted players to retry.":"Loading NHL player statistics…")
+      :"No players match these filters.").colSpan=10;body.append(tr);}
     const officialOnly=filtered.filter(r=>r.officialOnly).length;
     nav.querySelector("span").textContent=(filtered.length-officialOnly)+" players"+
       (officialOnly?" · "+officialOnly+" official only":"")+" · "+(page+1)+" / "+pages;

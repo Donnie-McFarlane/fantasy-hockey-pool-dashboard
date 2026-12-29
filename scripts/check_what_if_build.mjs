@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { scoreSeason } from "./scoring.mjs";
-import { makeComparison, verifyDashboardBaseline } from "./what_if.mjs";
+import { incomingPlayerChoices, undraftedPlayerRows, makeComparison, verifyDashboardBaseline } from "./what_if.mjs";
 
 try {
   const folder = process.argv[2];
@@ -20,6 +20,11 @@ try {
   const owned = new Set(contestants.flatMap(({ slots }) => slots.map(slot => slot.playerId)));
   const incoming = Object.keys(payload.catalogue).map(Number).find(id => !owned.has(id));
   assert.ok(incoming, "No free player in the validated catalogue");
+  const choices = incomingPlayerChoices(payload, pool.playerBoard.start);
+  assert.equal(choices.length, Object.keys(payload.catalogue).length);
+  assert.ok(choices.every((entry, i) => i === 0 || choices[i-1].nhl.points >= entry.nhl.points));
+  const free = undraftedPlayerRows(payload, pool.playerBoard);
+  assert.deepEqual(new Set(free.map(row => row.id)), new Set(choices.filter(entry => !owned.has(entry.id)).map(entry => entry.id)));
   const hypothetical = makeComparison(pool, payload, [{
     // A cutoff-date change exercises the private build while preserving all
     // earlier dates and avoiding assumptions about official future versions.
@@ -27,6 +32,7 @@ try {
     removePlayerId: contestants[0].slots[0].playerId, addPlayerId: incoming,
   }], actual);
   const board = hypothetical.pool.playerBoard.rows;
+  assert.ok(!undraftedPlayerRows(payload, hypothetical.pool.playerBoard).some(row => row.id === incoming));
   const added = board.find(row => row.owner === hypothetical.pool.contestants[0].name && row.id === incoming);
   const nhlLines = payload.scoring.days.flatMap(({ games }) => games.flatMap(([, players]) =>
     players.filter(([id, , , , played]) => id === incoming && played)));
