@@ -63,37 +63,69 @@ def what_if_data(scoring, roster_state, stats):
     return {"scoring": scoring_view, "rosters": rosters, "catalogue": catalogue}
 
 
-def render(data, output, live, what_if=False):
+def render(data, output, live, what_if=False, roster_upload=False):
     stats = json.loads(data.read_text(encoding="utf-8"))
     scoring, roster_state = stats.pop("leagueScoring", None), stats.pop("rosterState", None)
-    stats.pop("whatIf", None)
-    if what_if and not live:
-        raise SystemExit("What If scoring data can only be rendered for the protected site.")
+    upload_key = stats.pop("rosterUploadKey", None)
+    original_players = stats.pop("originalRosterPlayers", None)
+    if not live and (upload_key or original_players or (roster_state or {}).get("amendments")):
+        raise SystemExit("Use the public fixture instead of a protected official roster checkpoint.")
+    for field in ("whatIf", "rosterAudit", "officialRosterChanged", "rosterUpload"):
+        stats.pop(field, None)
+    if (what_if or roster_upload) and not live:
+        raise SystemExit("Roster tools can only be rendered for the protected site.")
+    if not live and any((output / directory).exists() for directory in ("what-if", "roster-form")):
+        raise SystemExit("Choose a clean output directory for this build.")
     last = stats["history"][-1]
     assert stats["benchmarkPointsPerDay"] == 4.5
     assert len(stats["contestants"]) == 11 and len(stats["history"]) == stats["days"]
     assert not stats["discrepancies"] and last["date"] == stats["end"]
-    assert all(c["actualPoints"] == last[c["name"]] == sum(p["nhlPoints"] for p in c["players"])
+    assert all(c["actualPoints"] == last[c["name"]] == sum(p["nhlPoints"] for p in c["players"] + c.get("historicalPlayers", []))
                for c in stats["contestants"])
     assert {r["owner"] for r in stats["playerBoard"]["rows"]} == {c["name"] for c in stats["contestants"]}
     stats["pool"] = "DonniesPool2027"
     stats["demo"] = not live
     if live:
         stats = relabel(stats, live_names(stats))
+    headers = []
     if what_if:
         # Keep the public artifact entirely independent of protected data.
         payload = what_if_data(scoring, roster_state, stats)
+        for group in original_players or ():
+            for pid, player in group.items():
+                payload["catalogue"].setdefault(pid, {"name": player.get("name", f"NHL #{pid}"), "position": "", "lastBoxscoreTeam": player.get("team", "")})
         out = output / "what-if"
         out.mkdir(parents=True, exist_ok=True)
         (out / "scoring.json").write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
         for filename in WHAT_IF_MODULES:
             shutil.copyfile(ROOT / "scripts" / filename, out / filename)
-        (output / "_headers").write_text("/what-if/*\n  Cache-Control: private, no-store\n  X-Content-Type-Options: nosniff\n", encoding="utf-8")
+        headers.append("/what-if/*\n  Cache-Control: private, no-store\n  X-Content-Type-Options: nosniff\n")
         stats["whatIf"] = True
+        stats["officialRosterChanged"] = bool(roster_state["amendments"])
     elif (output / "what-if").exists():
         # Guard against accidentally publishing a directory previously used for
         # an authenticated build. Require a separate clean output directory.
         raise SystemExit("Choose a clean output directory for this build.")
+    if roster_upload:
+        if not upload_key or not scoring or not roster_state:
+            raise SystemExit("Roster upload requires the protected scoring and upload configuration.")
+        form = output / "roster-form"
+        shutil.copytree(ROOT / "roster_form", form, dirs_exist_ok=True)
+        players = {pid: {"name": p["name"], "position": p["position"], "team": p["lastBoxscoreTeam"]}
+                   for pid, p in scoring["catalogue"].items()}
+        for group in original_players or ({str(p["playerId"]): p for p in c["players"]} for c in stats["contestants"]):
+            for pid, player in group.items():
+                players.setdefault(pid, {"name": player.get("name", f"NHL #{pid}"), "position": "", "team": player.get("team", "")})
+        form_input = {"start": stats["start"], "through": stats["end"], "publicKey": upload_key["publicKey"],
+                      "originalDraft": roster_state["originalDraft"], "players": players,
+                      "contestants": {entry["id"]: c["name"] for entry, c in zip(roster_state["originalDraft"], stats["contestants"], strict=True)}}
+        (form / "input.json").write_text(json.dumps(form_input, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        headers.append("/roster-form/*\n  Cache-Control: private, no-store\n  X-Content-Type-Options: nosniff\n")
+        stats["rosterUpload"] = True
+    elif (output / "roster-form").exists():
+        raise SystemExit("Choose a clean output directory for this build.")
+    if headers:
+        (output / "_headers").write_text("".join(headers), encoding="utf-8")
 
     template = (ROOT / "chart_template.html").read_text(encoding="utf-8")
     library = (ROOT / "echarts.min.js").read_text(encoding="utf-8")
@@ -120,7 +152,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--live", action="store_true")
     parser.add_argument("--what-if", action="store_true")
+    parser.add_argument("--roster-upload", action="store_true")
     parser.add_argument("--data", type=Path, default=ROOT / "data/demo.json")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    render(args.data, args.output, args.live, args.what_if)
+    render(args.data, args.output, args.live, args.what_if, args.roster_upload)

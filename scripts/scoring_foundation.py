@@ -26,18 +26,23 @@ def original_rosters(pool, draft):
     if len(pool["contestants"]) != 11:
         raise ValueError("The checkpoint must contain all eleven original rosters")
     contestants = []
-    for index, contestant in enumerate(pool["contestants"], 1):
+    original_members = pool.get("originalRosterPlayers")
+    players = ([list(group.values()) for group in original_members] if original_members is not None
+               else [contestant["players"] for contestant in pool["contestants"]])
+    for index, roster in enumerate(players, 1):
         slots = [
             {"slot": draft[str(p["playerId"])][0],
              "draftRound": draft[str(p["playerId"])][0], "playerId": p["playerId"]}
-            for p in contestant["players"]
+            for p in roster
         ]
         contestants.append({"id": f"pool-{index:02}", "slots": sorted(slots, key=lambda p: p["slot"])})
     expected = {"schemaVersion": SCHEMA, "originalDraft": contestants, "amendments": []}
     saved = pool.get("rosterState", expected)
-    if saved != expected:
-        raise ValueError("Unexpected change to the foundation roster state")
-    return expected
+    if saved.get("schemaVersion") != SCHEMA or saved.get("originalDraft") != expected["originalDraft"]:
+        raise ValueError("Unexpected change to the original draft roster state")
+    if saved.get("amendments") and original_members is None:
+        raise ValueError("Unexpected change to the roster state without an immutable original player snapshot")
+    return saved
 
 
 def fetch_day(date, source):
@@ -188,6 +193,10 @@ def prepare_foundation(pool, *, rebuild=False):
 
 def validate_foundation(pool, rosters, scoring):
     computed = run_engine(scoring, rosters)
-    verify_legacy(pool, computed)
+    if rosters["amendments"]:
+        from official_rosters import verify_projection
+        verify_projection(pool, computed)
+    else:
+        verify_legacy(pool, computed)
     print(f"Scoring foundation parity verified for {len(computed['days'])} dates through {pool['end']}",
           flush=True)

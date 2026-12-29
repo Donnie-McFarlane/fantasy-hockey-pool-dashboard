@@ -38,6 +38,17 @@ function summarizePlayerLines(days) {
 export function makeComparison(pool, payload, rows, actual = scoreSeason(payload.scoring, payload.rosters)) {
   const knownIds = new Set(Object.keys(payload.catalogue).map(Number));
   const hypothetical = scoreSeason(payload.scoring, payload.rosters, 12, scenarioBatches(rows, knownIds));
+  return projectComparison(pool, payload, actual, hypothetical);
+}
+
+export function makeOriginalComparison(pool, payload) {
+  const actual = scoreSeason(payload.scoring, payload.rosters);
+  verifyDashboardBaseline(pool, payload, actual);
+  const original = scoreSeason(payload.scoring, {...payload.rosters, amendments: []});
+  return projectComparison(pool, payload, actual, original);
+}
+
+function projectComparison(pool, payload, actual, hypothetical) {
   const ids = payload.rosters.originalDraft.map(({ id }) => id);
   const names = Object.fromEntries(ids.map((id, i) => [id, pool.contestants[i].name]));
   const idsByName = new Map(ids.map(id => [names[id], id]));
@@ -48,6 +59,7 @@ export function makeComparison(pool, payload, rows, actual = scoreSeason(payload
   const ranks = hypothetical.days.map(day => named(day.rank));
   const schedule = pool.playerBoard;
   const officialRows = new Map(schedule.rows.map(row => [row.id, row]));
+  for (const row of schedule.rows.filter(row => row.current !== false)) officialRows.set(row.id,row);
   const week = summarizePlayerLines(hypothetical.days.filter(day => day.date >= schedule.start));
   const night = summarizePlayerLines([last]);
   const boardRows = [];

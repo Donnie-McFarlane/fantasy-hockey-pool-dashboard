@@ -1,24 +1,43 @@
 """Refresh the encrypted scoring checkpoint using only aliases."""
 
 import argparse
+from datetime import datetime, timedelta
 import json
 from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tempfile
+from zoneinfo import ZoneInfo
 
-from player_board import build
-from scoring_foundation import prepare_foundation, recent_roster_rows, validate_foundation
+from player_board import build, enrich_official
+from official_rosters import project
+from roster_cutover import write_private
+from scoring_foundation import build_scoring, load_nhl_source, prepare_foundation, recent_roster_rows, validate_foundation
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def main(checkpoint, *, foundation=False, validate_only=False, rebuild=False):
+    saved = json.loads(checkpoint.read_text(encoding="utf-8"))
+    rosters = saved.get("rosterState", {})
     if validate_only:
-        saved = json.loads(checkpoint.read_text(encoding="utf-8"))
         rosters, scoring = prepare_foundation(saved, rebuild=rebuild)
         validate_foundation(saved, rosters, scoring)
+        return
+    if rosters.get("amendments"):
+        if not foundation:
+            raise ValueError("The official roster requires the scoring foundation")
+        source = load_nhl_source()
+        today = datetime.now(ZoneInfo("America/Toronto")).date()
+        through = min(today - timedelta(days=1), source.REGULAR_SEASON_END)
+        if str(through) < saved["end"]:
+            raise ValueError("The official scoring checkpoint is ahead of the allowed cutoff")
+        scoring = build_scoring({**saved, "end": str(through)}, source, rebuild=rebuild)
+        candidate = project(saved, rosters, scoring)
+        enrich_official(candidate, saved["playerBoard"], today)
+        validate_foundation(candidate, rosters, scoring)
+        write_private(checkpoint, candidate)
         return
 
     with tempfile.TemporaryDirectory(prefix="donniespool-scores-") as directory:
@@ -39,15 +58,7 @@ def main(checkpoint, *, foundation=False, validate_only=False, rebuild=False):
             validate_foundation(updated, rosters, scoring)
             updated["rosterState"] = rosters
             updated["leagueScoring"] = scoring
-        # Stage with owner-only permissions on the destination filesystem.
-        with tempfile.NamedTemporaryFile(dir=checkpoint.parent, delete=False, mode="w",
-                                         encoding="utf-8") as out:
-            staged = Path(out.name)
-        try:
-            staged.write_text(json.dumps(updated, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-            staged.replace(checkpoint)
-        finally:
-            staged.unlink(missing_ok=True)
+        write_private(checkpoint, updated)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,27 @@
+:root{font-family:system-ui,sans-serif;color:#18334b;background:#f4f8fc;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0}
+header{background:linear-gradient(115deg,#0b2945,#14527a);padding:1.5rem max(1rem,calc((100vw - 64rem)/2));color:white}
+header a{color:#cbe9fa}
+h1{font-size:clamp(1.7rem,4vw,2.55rem);line-height:1.1;margin:.7rem 0 0}
+main{max-width:66rem;margin:auto;padding:1.2rem 1rem 3rem}
+section{padding:clamp(.9rem,3vw,1.6rem);margin-bottom:1rem;border:1px solid #dce7f1;border-radius:16px;background:white;box-shadow:0 6px 18px #203a5310}
+h2{font-size:1.28rem;margin:0 0 .5rem}
+p{line-height:1.5;margin:.55rem 0;color:#49657a}
+fieldset{min-width:0;border:1px solid #dce7f1;border-radius:11px;margin:0 0 .65rem;padding:.7rem}
+legend{font-weight:750;padding:0 .25rem}
+.date-fields,.replacement{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:.65rem;align-items:end;margin:.7rem 0}
+.date-fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr))}
+label{display:grid;min-width:0;gap:.25rem;font-size:.85rem;font-weight:700}
+input,select,textarea{font:inherit;font-size:1rem;min-height:44px;min-width:0;width:100%;padding:.45rem .55rem;border:1px solid #aec4d8;border-radius:7px;background:white;color:#192f45}
+button,.button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:.45rem .8rem;border:1px solid #bdd0e0;border-radius:8px;background:#f2f7fc;color:#244761;font:inherit;font-weight:740;text-decoration:none;cursor:pointer}
+.primary{background:#176fc0;color:#fff;border-color:#176fc0}
+:focus-visible{outline:3px solid #2686ce;outline-offset:2px}
+.actions{display:flex;flex-wrap:wrap;gap:.55rem;margin-top:.7rem}
+.error{font-weight:675;color:#a2293e}
+.error:empty{display:none}
+.scroll{overflow:auto;margin:.8rem 0}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+caption{text-align:left;font-weight:750;padding:.3rem 0}
+td,th{padding:.45rem;border-bottom:1px solid #dce7f1;text-align:left;white-space:nowrap}
+[hidden]{display:none !important}

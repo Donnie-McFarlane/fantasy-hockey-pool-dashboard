@@ -7,12 +7,12 @@ The September 29, 2026 opening-day draft has eleven rosters of twelve players. A
 | Record | Source and use |
 | --- | --- |
 | Draft metadata | `scripts/draft.json` records original rounds, positions and draft-era teams. |
-| Original rosters | `rosterState.originalDraft` records stable contestant IDs, NHL player IDs, original slots and draft rounds. The initial version is checked against the original rosters in the scoring checkpoint. |
-| Official amendments | `rosterState.amendments` is empty for this release. The shared engine understands complete effective-date batches. The importer validates and stages a batch. Official activation belongs to the roster cutover. |
+| Original rosters | `rosterState.originalDraft` records stable contestant IDs, NHL player IDs, original slots and draft rounds. The initial version is checked against the preserved original roster and draft metadata even after an official roster change. |
+| Official amendments | `rosterState.amendments` holds the active approved batch. The encrypted checkpoint retains the immutable original players and a separate audit of activation and rollback. |
 | NHL game facts | `leagueScoring.days` covers each calendar day from opening day to the validated cutoff. Each game contributes its NHL game ID and player lines containing player ID, team, goals, assists and an appearance flag. Finalized no-game dates have an empty game list. |
 | NHL player catalogue | `leagueScoring.catalogue` is derived from the verified box scores. It includes players outside the pool, including zero-point appearances and dressed goalies. A team and name here describe a box-score record. Current eligibility and absence reasons require their own evidence. |
 
-Both new checkpoint fields use schema version 1. Player ownership comes from NHL IDs and roster slots. Changes in display names do not modify the roster records. Within a batch, outgoing players are resolved against the starting rosters and uniqueness is checked across the resulting rosters. A replacement occupies its original slot with a null draft-round field. The full official eligibility policy will be enforced at import time.
+Both new checkpoint fields use schema version 1. Player ownership comes from NHL IDs and roster slots. Changes in display names do not modify the roster records. Within a batch, outgoing players are resolved against the starting rosters and uniqueness is checked across the resulting rosters. A replacement occupies its original slot with a null draft-round field. The official import accepts verified NHL IDs, unique ownership across the final pool and exactly twelve slots for each contestant.
 
 The scoring module is `scripts/scoring.mjs`. It consumes game facts and roster versions, returns player contributions and pool-wide daily standings, and calculates range statistics from those results. It is a native ES module that runs in Node.js 22 and can run in the browser. `scripts/scoring_cli.mjs` is its Node adapter. Python handles NHL requests, checkpoint validation and the existing dashboard and newsletter projections.
 
@@ -55,21 +55,26 @@ The site loads scoring inputs on first expansion from a separate protected asset
 3. Enable What If in the private refresh and trigger the normal protected workflow. Check the deployment, both unauthenticated Access probes for the dashboard and scoring asset, and the matching encrypted checkpoint. Confirm the public demo build and existing newsletter tests.
 4. If a feature issue requires rollback, set the Actions variable `WHAT_IF_ENABLED=false` and run a normal protected refresh with the explicit refresh override if needed. The feature is also disabled whenever the scoring foundation is disabled. Keep the previous verified deployment and checkpoint available until the new refresh and post-deploy checks pass.
 
-## Preparing the official substitution batch
+## Official roster changes
 
-Use `scripts/prepare_roster_batch.py` in a private administrator session with a restricted temporary copy of the decrypted scoring checkpoint. Keep the incoming CSV, eligibility file, comparison and encrypted archive outside the repository and any web root. Use stable internal pool IDs and NHL IDs in the UTF-8 CSV. The header is:
+Use the pool's Tally roster changes form to collect a contestant ID, an outgoing NHL player ID, an incoming NHL player ID, and an optional effective date. The private dashboard's **Roster reference and Tally CSV upload** page lists the original slots and verified NHL player IDs. Tally accepts one replacement in the required fields plus any additional rows. A multi-roster trade can be entered together or collected in separate submissions for the administrator to combine. Keep names and contact details out of Tally responses and CSV exports.
+
+A single batch can replace up to all twelve slots per contestant. The same player can move to another roster when the batch also releases that player from their original slot. Every move is evaluated simultaneously against the original rosters. The new roster earns points beginning on the effective calendar date, including any finalized games on that date. Blank Tally dates mean September 29, 2026. All responses in the batch must settle on one date between opening day and the current completed scoring cutoff.
+
+### Review and apply
+
+1. Export the approved Tally submissions as CSV. The protected upload page converts the export to the required format. Its **Download roster CSV** button supports local inspection. A directly prepared CSV is accepted in the same format.
+2. Select the CSV and choose **Encrypt for upload**. Save the private review key and retain the encrypted packet for the apply run. The form encrypts before the packet goes to GitHub. The private decryption key remains inside the encrypted live checkpoint.
+3. Open **Refresh private DonniesPool dashboard** on `main`. Run it with **Roster action = review** and paste the encrypted **Roster packet**. Download the `encrypted-roster-review` artifact, extract `roster-review.json`, and open it on the protected page using the locally saved review key. Check every lineup change and the standings comparison.
+4. Run the same workflow with **Roster action = apply**, the same packet, and the review's **Approval code** as **Roster confirmation**. If the scoring cutoff or reviewed inputs have moved, generate a fresh review. A repeated apply of the active batch exits without a new publication.
+5. Confirm the successful production deployment, both protected asset probes, and the saved encrypted checkpoint. The live dashboard offers **Official rosters**, **Original draft**, and **Compare** once a batch is active. Future refreshes and newsletters assign each game to the roster that owned the NHL player on its game date. A roster cutover does not modify PickupHockey or resend an already delivered report.
 
 ```csv
-contestant_id,remove_player_id,add_player_id
+contestant_id,remove_player_id,add_player_id,effective_date
 ```
 
-Supply a JSON array of verified eligible incoming NHL player IDs and the confirmed per-contestant limit for the event. Begin with a dry run.
+An administrator can also use `scripts/prepare_roster_batch.py` for offline review with a private checkpoint. Keep plaintext CSVs, exports, review keys and decrypted reports outside the repository and web roots. GitHub repository write access and the protected `live` workflow environment control official activation.
 
-```sh
-umask 077
-python3 scripts/prepare_roster_batch.py /private/scores.json /private/swaps.csv \
-  --eligible /private/eligible.json --max-per-contestant "$POOL_SUBSTITUTION_LIMIT" \
-  > /private/batch-review.json
-```
+### Rollback and recovery
 
-Review the complete batch, its deterministic ID, scoring cutoff, original slots and before/after comparison. The importer checks both sides of every substitution, shared ownership, roster sizes, the per-contestant limit and the eligible catalogue. All changes score from opening day. A conflict rejects the whole batch. Once approved by the pool administrator, rerun the same command without redirecting stdout and add `--expect-batch`, `--expect-review`, `--stage-encrypted` and `--recipient` with the reviewed ID, review digest, new archive path and the authorized GPG key fingerprint. The archive write is atomic and refuses to overwrite an existing archive. Retain the previous official checkpoint and deployment for the Stage 3 cutover and rollback. The importer ends at review or encrypted staging. Official roster activation is a separate release.
+Run **Roster action = rollback** using the exact active batch ID as **Roster confirmation**. This regenerates the original scoring through the same verified cutoff, publishes it through the guarded workflow, and retains the audit trail. If a cutover deploys but cannot save the new checkpoint, the workflow first checks the remote scoring marker and then attempts to restore the previous protected deployment. If either provider's state is uncertain, inspect both before resuming publication. Preserve the previous Cloudflare deployment and encrypted checkpoint during the cutover.

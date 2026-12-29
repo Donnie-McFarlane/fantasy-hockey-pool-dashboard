@@ -1,4 +1,4 @@
-"""Build daily player statistics for the fixed DonniesPool rosters."""
+"""Build daily player statistics and verified NHL availability."""
 import concurrent.futures
 import datetime as dt
 import json
@@ -22,11 +22,7 @@ def name_key(name):
     return re.sub("[^a-z]", "", unicodedata.normalize("NFKD", name.lower()).encode("ascii", "ignore").decode())
 
 
-def build(pool, source_dir, reconcile=False, recent_rows=None):
-    draft = json.loads((ROOT / "draft.json").read_text())
-    end = dt.date.fromisoformat(pool["end"])
-    today = dt.datetime.now(ZoneInfo("America/Toronto")).date()
-    start = end - dt.timedelta(days=6)
+def availability_context(today):
     schedule = fetch(f"https://api-web.nhle.com/v1/score/{today}")
     assert schedule["currentDate"] == str(today)
     playing = {game[side]["abbrev"] for game in schedule["games"] if game["gameType"] == 2
@@ -39,6 +35,15 @@ def build(pool, source_dir, reconcile=False, recent_rows=None):
         for item in club["injuries"]:
             if item.get("status") and item["status"].lower() not in ("active","healthy"):
                 injury[name_key(item["athlete"]["displayName"])] = item["status"]
+    return playing, injury, report["timestamp"][:10]
+
+
+def build(pool, source_dir, reconcile=False, recent_rows=None):
+    draft = json.loads((ROOT / "draft.json").read_text())
+    end = dt.date.fromisoformat(pool["end"])
+    today = dt.datetime.now(ZoneInfo("America/Toronto")).date()
+    start = end - dt.timedelta(days=6)
+    playing, injury, injury_date = availability_context(today)
     players = [p for c in pool["contestants"] for p in c["players"]]
     # Read the same validated scoring lines as the standings, including zero-point appearances.
     dates = [start + dt.timedelta(days=i) for i in range(7)]
@@ -131,7 +136,7 @@ def build(pool, source_dir, reconcile=False, recent_rows=None):
             if sum((r[key] or 0) for r in group) != c["actualPoints"]-base:
                 raise ValueError(f"{name}: {key} player totals disagree with standings")
     previous=pool.get("playerBoard",{})
-    result=dict(end=str(end), start=str(start), today=str(today), injuryDate=report["timestamp"][:10], rows=rows)
+    result=dict(end=str(end), start=str(start), today=str(today), injuryDate=injury_date, rows=rows)
     if reconcile:
         from absence_history import update
         try:
@@ -154,3 +159,67 @@ def build(pool, source_dir, reconcile=False, recent_rows=None):
     return result
 
 
+
+
+def enrich_official(pool, previous, today=None):
+    """Refresh availability for the active roster and retain dated historical evidence."""
+    from absence_history import episodes, update
+    from official_rosters import available_players, in_roster, roster_players
+
+    today = today or dt.datetime.now(ZoneInfo("America/Toronto")).date()
+    playing, injuries, injury_date = availability_context(today)
+    board = pool["playerBoard"]
+    current = [row for row in board["rows"] if row["current"]]
+    roster = {(c["name"], p["playerId"]): p for c in pool["contestants"] for p in roster_players(c)}
+    logs = available_players(pool["leagueScoring"], {row["id"] for row in board["rows"]})
+
+    def metadata(row):
+        ident = row["id"]
+        profile = fetch(f"https://api-web.nhle.com/v1/player/{ident}/landing")
+        if profile["playerId"] != ident:
+            raise ValueError("NHL player metadata ID mismatch")
+        name = profile["firstName"]["default"] + " " + profile["lastName"]["default"]
+        team = profile.get("currentTeamAbbrev") or row["team"]
+        position = profile.get("position") or row["pos"]
+        status = next((injuries[name_key(n)] for n in (row["name"], name) if name_key(n) in injuries), "")
+        return team, position, status
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as workers:
+        for row, (team, position, status) in zip(current, workers.map(metadata, current), strict=True):
+            row.update(team=team, pos=position, injury=status, tonight=team in playing)
+            roster[row["owner"], row["id"]]["team"] = team
+    board.update(today=str(today), injuryDate=injury_date)
+
+    # The absence pipeline tracks NHL player identities. Dated ownership is
+    # attached to the result afterward, so a trade never duplicates an absence.
+    current_ids = {row["id"] for row in current}
+    records = previous.get("absenceRecords", [])
+    retained = [r for r in records if r["playerId"] in logs and r["playerId"] not in current_ids]
+    try:
+        active = set()
+        for team in sorted({row["team"] for row in current if row["team"]}):
+            try:
+                team_roster = fetch(f"https://api-web.nhle.com/v1/roster/{team}/current")
+                active.update(p["id"] for group in team_roster.values() if isinstance(group, list) for p in group if "id" in p)
+            except Exception as error:
+                print("Optional NHL team roster unavailable:", type(error).__name__)
+        for row in current:
+            row["activeRoster"] = row["id"] in active
+        old = {**previous, "rows": [row for row in previous.get("rows", []) if row.get("current", True)]}
+        records = retained + update(pool, current, {pid: logs[pid] for pid in current_ids}, fetch, old)
+        board["absenceBaselineVersion"] = pool.get("absenceBaselineVersion", previous.get("absenceBaselineVersion"))
+    except Exception as error:
+        print("Optional official absence update failed:", type(error).__name__)
+        records = [r for r in records if r["playerId"] in logs]
+
+    board["absenceRecords"] = sorted(records, key=lambda row: (row["date"], row["gameId"], row["playerId"]))
+    by_player = {}
+    for record in board["absenceRecords"]:
+        by_player.setdefault(record["playerId"], []).append(record)
+    for row in board["rows"]:
+        player = roster[row["owner"], row["id"]]
+        row["absences"] = episodes([r for r in by_player.get(row["id"], ()) if in_roster(player, r["date"])],
+                                    {game["gameDate"] for game in logs[row["id"]]})
+        if not row["current"]:
+            row.update(tonight=None, injury="")
+    return pool

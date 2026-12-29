@@ -35,7 +35,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   email:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') || (github.event_name == 'schedule' && vars.LIVE_ENABLED == 'true') || (github.event_name == 'push' && vars.LIVE_ENABLED == 'true' && contains(github.event.head_commit.message, '[force-report]')))
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.display_title != 'Review Batspool roster CSV') || (github.event_name == 'schedule' && vars.LIVE_ENABLED == 'true') || (github.event_name == 'push' && vars.LIVE_ENABLED == 'true' && contains(github.event.head_commit.message, '[force-report]')))
     runs-on: ubuntu-latest
     timeout-minutes: 40
     environment: live

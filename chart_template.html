@@ -285,6 +285,14 @@ __ECHARTS_LIB__
   </div>
 </header>
 <main>
+<div class="controls" id="roster-version-tools" aria-label="Roster views" hidden>
+  <button type="button" class="secondary-btn" data-roster-view="official" aria-pressed="true">Official rosters</button>
+  <button type="button" class="secondary-btn" data-roster-view="original" aria-pressed="false">Original draft</button>
+  <button type="button" class="secondary-btn" data-roster-view="compare" aria-pressed="false">Compare</button>
+  <span id="roster-view-status" role="status"></span>
+</div>
+<p class="panel-subtitle" id="roster-form-link" hidden><a href="roster-form/">Roster reference and Tally CSV upload</a></p>
+<div class="wi-summary" id="rosterComparisonSummary" hidden></div>
 <section class="panel" id="what-if" hidden>
   <details>
     <summary><h2 class="section-title">What If</h2><span class="wi-indicator" hidden>Scenario active</span></summary>
@@ -426,7 +434,7 @@ __ECHARTS_LIB__
       <div id="chart" role="img" aria-label="Interactive line chart of 11 fantasy hockey contestants' cumulative points through the latest recorded NHL day"></div>
       <div id="endLabelLayer" class="end-label-layer" aria-hidden="true"><svg id="endLabelLinks" class="end-label-links"></svg></div>
     </div>
-    <p class="wi-key" id="wiLineKey" hidden><span class="dash-key"></span> Official · <span class="solid-key"></span> What If</p>
+    <p class="wi-key" id="wiLineKey" hidden><span class="dash-key"></span> Official · <span class="solid-key"></span> <span id="wiLineLabel">What If</span></p>
     <p class="benchmark-note"><span class="dash-key"></span><span id="benchmarkExplanation"><strong>Fixed benchmark:</strong> 4.5 points per calendar day, starting at zero on opening day. This is a reference pace.</span></p>
     <div class="legend-head"><h2>Contestants <span id="selectionCount" style="font-weight:500;color:#8795a6">(11 of 11 shown · tap to hide/show)</span></h2><button type="button" class="secondary-btn" id="showAll">Show everyone</button></div>
     <div class="legend-grid" id="legend"></div>
@@ -522,6 +530,10 @@ __ECHARTS_LIB__
 const POOL = __DATA_JSON__;
 let view = POOL;
 let comparison = null;
+let projectionLabel = "What If";
+let activeScenario = null;
+let officialViewMode = "official";
+document.getElementById("roster-form-link").hidden = !POOL.rosterUpload;
 const scenarioSection = document.getElementById("what-if");
 scenarioSection.hidden = !POOL.whatIf;
 
@@ -541,7 +553,7 @@ function addDelta(target, value, official, { decimals=0, unit="", lower=false, p
   const relative=percent ? (official ? " ("+sign(100*change/official,1)+"%)" : " (% N/A)") : "";
   delta.textContent=change==null ? "Official "+(official??"—")
     : sign(change,decimals)+unit+relative;
-  delta.title="Official "+(official==null?"—":official.toFixed(decimals))+unit+" · What If "+(value==null?"—":value.toFixed(decimals))+unit;
+  delta.title="Official "+(official==null?"—":official.toFixed(decimals))+unit+" · "+projectionLabel+" "+(value==null?"—":value.toFixed(decimals))+unit;
   delta.setAttribute("aria-label",delta.textContent+"; "+delta.title);
   target.append(delta);
 }
@@ -604,7 +616,7 @@ function contestantLine(person,index,records,official=false,changed=false) {
     : [[firstTime,rate?null:0],...records.map((row,i)=>[parseDate(row.date),rate?row[name]/(i+1):row[name]])];
   return {
     id:(official?"official-":"pool-")+name, name:official?name+" · Official":name, owner:name,
-    label:official?name+" · Official":changed?name+" · What If":name,
+    label:official?name+" · Official":changed?name+" · "+projectionLabel:name,
     type:"line",smooth:false,showSymbol:false,symbol:"circle",symbolSize:5,connectNulls:false,data,
     lineStyle:{width:official?2:2.65,color:colors[name],opacity:official?.64:.95,type:official?"dashed":"solid"},
     itemStyle:{color:colors[name]},emphasis:{focus:"series",lineStyle:{width:4.3}},blur:{lineStyle:{opacity:.24}},
@@ -684,7 +696,7 @@ bars.setOption({
     const entries=items.filter(p=>p.data?.earnedPoints!=null);
     if(!entries.length)return "";
     return "<b>"+htmlText(entries[0].name)+"</b><br>"+entries.map(p=>
-      (comparison?p.seriesName+" · ":"")+p.data.earnedPoints+" pts · "+(p.data.earnedPoints/p.data.days).toFixed(2)+" pts/day").join("<br>");
+      (comparison?(p.seriesName==="Official"?"Official":projectionLabel)+" · ":"")+p.data.earnedPoints+" pts · "+(p.data.earnedPoints/p.data.days).toFixed(2)+" pts/day").join("<br>");
   }},
   xAxis:{type:"value",min:0,max:260,axisLabel:{color:"#72839a",fontSize:10},axisLine:{show:false},axisTick:{show:false},splitLine:{show:true,lineStyle:{color:"#e7edf4"}}},
   yAxis:{type:"category",data:people.map(p=>p.name),inverse:true,axisLabel:{color:"#34516d",fontSize:12,fontWeight:650},axisLine:{show:false},axisTick:{show:false}},
@@ -972,7 +984,9 @@ function renderRankChanges(begin,finish){
   rankChangesEl.replaceChildren(...items);
 }
 function renderComparisonRange(range,active){
-  const root=document.getElementById("wiSummary");
+  const alternate=projectionLabel==="Original draft";
+  document.getElementById(alternate?"wiSummary":"rosterComparisonSummary").hidden=true;
+  const root=document.getElementById(alternate?"rosterComparisonSummary":"wiSummary");
   root.hidden=!range;
   root.replaceChildren();
   if(!range)return;
@@ -1118,6 +1132,7 @@ function refreshChart(){
     legend:{data:datasets.map(s=>s.name),selected:Object.fromEntries(datasets.map(s=>[s.name,!s.owner||visibility[s.owner]]))},
   },{replaceMerge:["series"]});
   document.getElementById("wiLineKey").hidden=!datasets.some(s=>s.id.startsWith("official-"));
+  document.getElementById("wiLineLabel").textContent=projectionLabel;
 }
 function setDisplayMode(mode){
   if(mode!=="points"&&mode!=="rate")return;
@@ -1340,6 +1355,59 @@ function renderDailyUpdate(){
 }
 renderDailyUpdate();
 requestAnimationFrame(fitYAxis);
+function showRosterProjection(next,{compare=true,label="What If"}={}){
+  projectionLabel=label;
+  comparison=compare?next:null;
+  view=next?.pool??POOL;
+  if(next&&!compare)view={...view,playerBoard:{...view.playerBoard,rows:view.playerBoard.rows.filter(row=>!row.officialOnly)}};
+  people=next?view.contestants.slice().sort((a,b)=>b.actualPoints-a.actualPoints):officialPeople;
+  ranksByDay=next?.ranks??officialRanks;
+  lastPuckRenderKey=lastRankRenderKey="";
+  renderStandings();
+  renderDailyUpdate();
+  refreshChart();
+  fitYAxis();
+  document.dispatchEvent(new Event("pool-scenario"));
+}
+const rosterTools=document.getElementById("roster-version-tools");
+const rosterSwitches=rosterTools.querySelectorAll("[data-roster-view]");
+const rosterStatus=document.getElementById("roster-view-status");
+function setRosterMode(mode){
+  officialViewMode=mode;
+  rosterSwitches.forEach(btn=>btn.setAttribute("aria-pressed",String(btn.dataset.rosterView===mode)));
+  scenarioSection.querySelector(".wi-indicator").hidden=mode!=="official"||!activeScenario;
+}
+if(POOL.whatIf&&POOL.officialRosterChanged){
+  rosterTools.hidden=false;
+  let originalData;
+  rosterSwitches.forEach(btn=>btn.addEventListener("click",async()=>{
+    const mode=btn.dataset.rosterView;
+    if(mode===officialViewMode)return;
+    if(mode==="official"){
+      setRosterMode(mode);
+      showRosterProjection(activeScenario);
+      rosterStatus.textContent="";
+      return;
+    }
+    rosterSwitches.forEach(item=>{item.disabled=true;});
+    rosterStatus.textContent="Loading original draft scoring…";
+    try{
+      if(!originalData){
+        const {makeOriginalComparison}=await import("./what-if/what_if.mjs");
+        const response=await fetch("./what-if/scoring.json",{cache:"no-store"});
+        if(!response.ok)throw new Error("Scoring data unavailable");
+        originalData=makeOriginalComparison(POOL,await response.json());
+      }
+      setRosterMode(mode);
+      showRosterProjection(originalData,{compare:mode==="compare",label:"Original draft"});
+      rosterStatus.textContent=mode==="compare"?"Original draft relative to the current official rosters.":"Viewing original draft rosters.";
+    }catch{
+      rosterStatus.textContent="Original scoring is unavailable. Try again.";
+    }finally{
+      rosterSwitches.forEach(item=>{item.disabled=false;});
+    }
+  }));
+}
 if(POOL.whatIf){
   const details=scenarioSection.querySelector("details");
   let loading=false;
@@ -1351,16 +1419,10 @@ if(POOL.whatIf){
     try{
       const {mountWhatIf}=await import("./what-if/what_if_panel.mjs");
       await mountWhatIf(scenarioSection,POOL,next=>{
-        comparison=next;
-        view=next?.pool??POOL;
-        people=next?view.contestants.slice().sort((a,b)=>b.actualPoints-a.actualPoints):officialPeople;
-        ranksByDay=next?.ranks??officialRanks;
-        lastPuckRenderKey=lastRankRenderKey="";
-        renderStandings();
-        renderDailyUpdate();
-        refreshChart();
-        fitYAxis();
-        document.dispatchEvent(new Event("pool-scenario"));
+        activeScenario=next;
+        setRosterMode("official");
+        rosterStatus.textContent="";
+        showRosterProjection(next);
       });
     }catch{
       loading=false;
@@ -1368,6 +1430,7 @@ if(POOL.whatIf){
     }
   });
 }
+
 </script>
 
 <div class="jump-nav" id="jumpNav">
@@ -1426,7 +1489,7 @@ if(POOL.whatIf){
   let rows=officialRows;
   const rowKey=r=>JSON.stringify([r.owner,r.id]);
   const officialByKey=new Map(officialRows.map(r=>[rowKey(r),r]));
-  const officialByPlayer=new Map(officialRows.map(r=>[r.id,r]));
+  const officialByPlayer=new Map(officialRows.filter(r=>r.current!==false).map(r=>[r.id,r]));
   const make = (tag,text) => {const e=document.createElement(tag); if(text!==undefined)e.textContent=text;return e;};
   const tools=panel.querySelector(".pb-tools"), body=panel.querySelector("tbody");
   const nav=panel.querySelector(".pb-nav"), [prev,next]=nav.querySelectorAll("button");
@@ -1609,7 +1672,7 @@ if(POOL.whatIf){
   function reset(){page=0;expanded=null;render();}
   prev.onclick=()=>{page--;render()};next.onclick=()=>{page++;render()};
   document.addEventListener("pool-scenario",()=>{
-    rows=comparison?rankPlayers(view.playerBoard.rows):officialRows;
+    rows=view===POOL?officialRows:rankPlayers(view.playerBoard.rows);
     reset();
   });
   document.addEventListener("pool-visibility",reset);

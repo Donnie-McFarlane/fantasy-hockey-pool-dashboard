@@ -201,5 +201,5 @@ def update(pool, rows, logs, fetch, previous):
         row["eligibilityReview"]=[e for e in exceptions if e["playerId"]==pid]
         row["absences"]=episodes([r for r in records.values() if r["playerId"]==pid],{a["gameDate"] for a in logs[pid]})
     if not failed: pool["absenceBaselineVersion"]=2
-    print("Roster eligibility review:",json.dumps(exceptions,separators=(",",":")),flush=True)
+    print(f"Roster eligibility review: {len(exceptions)} entries",flush=True)
     return sorted(records.values(),key=lambda r:(r["date"],r["gameId"],r["playerId"]))

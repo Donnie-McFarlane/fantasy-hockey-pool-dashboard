@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Official Roster Changes · Batspool2027</title>
+<link rel="stylesheet" href="form.css">
+<script type="module" src="form.mjs"></script>
+</head>
+<body>
+<header><a href="../">← Dashboard</a><h1>Official roster changes</h1></header>
+<main>
+  <section aria-labelledby="lookup-title">
+    <h2 id="lookup-title">Roster and NHL player IDs</h2>
+    <p>Find the IDs for your replacements, then enter them in the Tally form.</p>
+    <div class="date-fields">
+      <label><span>Original drafted roster</span><select id="contestants"></select></label>
+      <label><span>Find an NHL player</span><input id="player-search" type="search" placeholder="Name, team or NHL ID" autocomplete="off"></label>
+    </div>
+    <div id="roster-table"></div>
+    <div id="player-results"></div>
+  </section>
+  <section aria-labelledby="upload-title">
+    <h2 id="upload-title">Prepare the official upload</h2>
+    <p>Export the approved submissions from Tally. Select that file here to generate the exact roster CSV or encrypt it for review. GitHub repository access is required to review or apply a batch.</p>
+    <form id="upload-form">
+      <label><span>Tally export or roster changes CSV</span><input type="file" id="csv-file" accept=".csv,text/csv" required></label>
+      <div class="actions"><button type="button" id="download-csv">Download roster CSV</button><button class="primary" type="submit">Encrypt for upload</button></div>
+    </form>
+    <div id="packet-result" hidden>
+      <p>Save the review key privately. Open the refresh workflow on <strong>main</strong>, choose <strong>review</strong>, and paste the encrypted packet in <strong>Roster packet</strong>.</p>
+      <label><span>Encrypted roster packet</span><textarea id="roster-packet" readonly rows="3"></textarea></label>
+      <div class="actions">
+        <button type="button" id="copy-packet">Copy packet</button>
+        <button type="button" id="save-key">Save private review key</button>
+        <a class="button" id="workflow-link" href="https://github.com/Donnie-McFarlane/fantasy-hockey-pool-dashboard/actions/workflows/live.yml">Open refresh workflow</a>
+      </div>
+    </div>
+    <p class="error" id="upload-error" role="alert"></p>
+    <p id="upload-status" role="status"></p>
+  </section>
+  <section aria-labelledby="review-title">
+    <h2 id="review-title">Open the private review</h2>
+    <p>Download the encrypted review artifact from the GitHub run, extract its JSON file, and open it here with your saved review key.</p>
+    <form id="review-form">
+      <div class="date-fields">
+        <label><span>Encrypted review JSON</span><input type="file" id="review-report" accept=".json,application/json" required></label>
+        <label><span>Private review key</span><input type="file" id="review-key" accept=".txt,text/plain" required></label>
+      </div>
+      <div class="actions"><button class="primary" type="submit">Open review</button></div>
+    </form>
+    <div id="review-result" hidden>
+      <p id="review-meta"></p>
+      <div id="review-tables"></div>
+      <p>After verifying the changes, run the workflow again with <strong>apply</strong>, the same encrypted packet, and this approval code.</p>
+      <label><span>Approval code</span><input id="approval-code" readonly></label>
+      <div class="actions"><button type="button" id="copy-approval">Copy approval code</button></div>
+    </div>
+    <p class="error" id="review-error" role="alert"></p>
+  </section>
+  <p id="ready" role="status">Loading scoring dates and NHL players…</p>
+  <noscript>Enable JavaScript to convert a Tally export and prepare its encrypted upload.</noscript>
+</main>
+</body>
+</html>

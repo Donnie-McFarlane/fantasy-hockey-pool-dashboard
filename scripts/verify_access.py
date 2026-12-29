@@ -12,11 +12,11 @@ import urllib.request
 HOST = "https://batspool2027-private.pages.dev/"
 
 
-def cloudflare(route):
+def cloudflare(route, method="GET"):
     account = os.environ["CLOUDFLARE_ACCOUNT_ID"]
     request = urllib.request.Request(
         f"https://api.cloudflare.com/client/v4/accounts/{account}{route}",
-        headers={"Authorization": f"Bearer {os.environ['CLOUDFLARE_API_TOKEN']}"},
+        headers={"Authorization": f"Bearer {os.environ['CLOUDFLARE_API_TOKEN']}"}, method=method,
     )
     try:
         with urllib.request.urlopen(request, timeout=30) as response:
@@ -50,9 +50,6 @@ def verify_policies():
     print("Verified individual-email Access policies for production and preview.")
 
 
-verify_policies()
-
-
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
@@ -83,5 +80,8 @@ def verify_challenge(path):
     sys.exit("No proven Cloudflare Access login barrier. Deployment cannot proceed.")
 
 
-verify_challenge("/")
-verify_challenge("/what-if/scoring.json")
+if __name__ == "__main__":
+    verify_policies()
+    verify_challenge("/")
+    verify_challenge("/what-if/scoring.json")
+    verify_challenge("/roster-form/input.json")

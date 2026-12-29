@@ -9,6 +9,7 @@ on:
       - 'chart_template.html'
       - 'logo-preview/**'
       - 'scripts/**'
+      - 'roster_form/**'
       - 'data/**'
       - 'assets/**'
       - 'images/**'
